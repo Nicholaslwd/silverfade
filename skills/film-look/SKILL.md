@@ -1,6 +1,6 @@
 ---
 name: film-look
-description: Use when adding, tuning, or debugging a film/lens look (Silver Film or Ficoh profile) or a creative effect (grain, glow, chromatic aberration, light leaks, age) in the Silverfade app. Covers the data shape for profiles, where each effect lives, and the reasoning behind the color pipeline so changes stay consistent with the rest of the app.
+description: Use when adding, tuning, or debugging a film/lens look (Silver Film or Ficoh profile), a decade Era preset (70s/80s/90s/2000s), or a creative effect (grain, glow, chromatic aberration, light leaks, age) in the Silverfade app. Covers the data shape for profiles and eras, where each effect lives, and the reasoning behind the color pipeline so changes stay consistent with the rest of the app.
 ---
 
 # Film look & effect authoring for Silverfade
@@ -94,6 +94,19 @@ General shapes:
   remember the normalize pass already pulled saturation down ~6% before any
   profile-specific adjustment runs.
 
+## Adding or tuning an Era
+
+Eras (`ERAS` in `web/js/presets.js`) are pure data — not a new color
+transform, just a named bundle of the six slider values plus a `grainStyle`
+("film" or "digital", read by `pixelPass.js`'s grain branch). They're
+orthogonal to Profile: picking an era doesn't touch `state.profileId`, and
+picking a profile doesn't touch slider values. To add one, add an entry to
+`ERAS` (same shape as the existing four) — `app.js`'s `buildEraPickers()`
+renders the button automatically. No other file needs to change unless the
+decade calls for a grain character beyond film/digital, in which case extend
+the branch in `pixelPass.js`'s grain block rather than adding a third
+top-level code path per era.
+
 ## Adding or tuning an effect
 
 All five live in `web/js/effects.js` as `(ctx, width, height, amount)`
@@ -115,6 +128,16 @@ Grain is the one intentional exception — it uses raw `Math.random()` per
 pixel per render because fresh noise each frame reads as grain, not a
 texture overlay.
 
+**Performance**: any per-pixel loop you add runs on every slider drag frame
+at the 640px "draft" size and once more at 1400px on release (`app.js`'s
+`scheduleRender`/`doRender` — see `notes/spec.md` "Resolution handling").
+Avoid `Math.hypot`/`sqrt` or divisions inside the innermost loop if a
+cheaper equivalent exists (see how `applyChromaticAberration` reduced a
+per-pixel `sqrt` to one constant computed outside the loop) — at full
+resolution that's ~1.3M pixels, so per-pixel constant-factor cost compounds
+fast. Measure with the pattern in the next section before assuming a change
+is fine.
+
 ## Verifying a change
 
 There's no test suite. After changing a profile or effect:
@@ -125,7 +148,21 @@ cd web && python3 -m http.server 8000   # must be served, not opened via file://
 
 Then drive it with a headless browser (Playwright is the known-working
 option — `npx playwright install chromium` once, then a short script that
-navigates, uploads a sample image via `setInputFiles('#fileInput', ...)`,
-clicks the profile/slider you changed, and screenshots the result). Actually
-look at the screenshot and check for thrown console errors — don't declare
-a visual change correct without seeing it render.
+navigates, uploads a sample image, clicks the profile/slider you changed,
+and screenshots the result). Actually look at the screenshot and check for
+thrown console errors — don't declare a visual change correct without
+seeing it render.
+
+Two things worth doing deliberately rather than by habit:
+- **Upload-related changes**: `setInputFiles('#fileInput', path)` bypasses
+  the native OS picker entirely, so it can't catch a regression like the
+  `hidden`-attribute/`capture`-attribute bug this skill exists partly to
+  prevent. Test the actual click path instead:
+  `page.waitForEvent('filechooser')` raced against `page.click('#dropzone')`,
+  then `chooser.setFiles(path)`.
+- **Performance-sensitive changes**: don't estimate — measure. `page.evaluate`
+  can `import('./js/pipeline.js')` directly and time `render()` in a loop
+  against synthetic canvases at 640px and 1400px with every slider near
+  max, using `performance.now()`. That's how the ~35ms draft / ~170ms full
+  figures in `notes/spec.md` were produced; redo it after any change to the
+  per-pixel loops to see if it moved.

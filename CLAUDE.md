@@ -26,8 +26,8 @@ web/
   index.html          structure + all controls
   css/styles.css       mobile-first dark theme
   js/
-    presets.js         profile DATA only (curves, split-tone, saturation) — no logic
-    colorMath.js        generic color math: LUT builders, HSL conversion, seeded RNG
+    presets.js         profile + era DATA only (curves, split-tone, saturation, slider presets) — no logic
+    colorMath.js        generic color math: LUT builders, fast hue-sat scale, seeded RNG
     pixelPass.js        the one per-pixel pass: normalize → profile → strength → age-fade → grain
     effects.js           spatial/canvas-level effects: chromatic aberration, glow, light leaks, age vignette+dust
     pipeline.js          orchestrates pixelPass + effects, used for both live preview and full-res export
@@ -63,6 +63,20 @@ only touch `presets.js` (data) or `effects.js`/`pixelPass.js` (math) — not
   performance; **Save re-runs the full pipeline at up to 4096px** from the
   original decoded bitmap. The two paths share the exact same `pipeline.js`
   `render()` function so preview and export always match.
+- **Two preview canvases, not one**: a 640px "draft" used while a slider is
+  actively being dragged (`input` events) and the 1400px "full" one used on
+  release (`change`) or for discrete actions (profile/era clicks). The full
+  pipeline costs ~35ms at draft size vs. ~170ms at full size with every
+  effect maxed — too slow to run on every drag frame, so dragging uses the
+  cheap canvas and only pays the expensive one once, on release.
+- **File input must stay in the layout** (`.visually-hidden` CSS, not the
+  `hidden` attribute) and must not have a `capture` attribute — both are
+  real WebKit/iOS gotchas that broke picking an existing photo from the
+  library. See `notes/spec.md` "Upload" before touching the upload markup.
+- **Eras** (`ERAS` in `presets.js`) are a second, independent axis from
+  Profile — just a one-click way to set all six sliders to a decade-flavored
+  combination (plus a grain "style" flag: film vs. digital/CCD-ish noise).
+  Not a new kind of color transform.
 
 ## Adding a profile or effect
 

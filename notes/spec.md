@@ -100,26 +100,62 @@ reproductions — treat the look, not the numbers, as the spec.
 
 ## Controls
 
-- **Profile** (pick one of the four, grouped by brand)
+- **Profile** (pick one of the four, grouped by brand) — the color science.
+- **Era** (70s / 80s / 90s / 2000s) — an orthogonal shortcut, independent of
+  Profile. Picking one sets all six sliders below at once to a combination
+  evocative of that decade's typical camera: the three film decades reuse
+  the organic grain (below); the 2000s era switches to a "digital" grain
+  character (independent per-channel noise, evoking early CCD-sensor noise,
+  which reads as faintly colored rather than organic) and leans harder on
+  chromatic aberration (cheap-lens fringing) while dialing vignette/age back
+  (digicams are newer, don't need as much "aged" fading). Manually moving
+  any slider afterward deselects the era highlight, since the combination no
+  longer matches a preset exactly — see `ERAS` in `presets.js`.
 - **Strength** (0–100, default 70) — blends the fully-graded pixel back
   toward the untouched original. Applies uniformly, including to monochrome
   profiles (so a partial-strength Hard Mono intentionally lets some
   original color show through — a "faded" effect, not a bug).
-- **Grain** (0–100) — luminance-weighted monochrome noise (peaks in
-  midtones, minimal in pure black/white, matching real film grain behavior).
+- **Grain** (0–100) — noise, luminance-weighted-monochrome ("film" style,
+  peaks in midtones) or per-channel ("digital" style, set by Era — see
+  above).
 - **Glow** (0–100) — cheap bloom: downscale the frame ~16x (free blur),
   screen-blend it back over the full-res image.
 - **Chromatic Aberration** (0–100) — radial per-channel pixel shift (red
-  shifted outward, blue shifted inward) scaled by distance from center.
+  shifted outward, blue shifted inward), magnitude proportional to distance
+  from center. Implemented as a single constant scale factor on each pixel's
+  offset-from-center vector rather than a per-pixel `sqrt`/divide (the two
+  are mathematically equivalent — see the comment in `effects.js`), which
+  matters for interactive performance since this runs on every drag frame.
 - **Light Leaks** (0–100) — two fixed warm radial gradients (opposite
   corners), screen-blended.
 - **Age** (0–100) — three parts: a warm fade/lift curve (done in the pixel
   pass, cheap), a radial vignette (multiply-blended), and sparse
-  deterministically-seeded dust specks/scratches (seeded by image
-  dimensions so they don't flicker between re-renders of the same photo).
+  deterministically-seeded dust specks (seeded by image dimensions so they
+  don't flicker between re-renders of the same photo). An earlier version
+  also drew full-height scratch lines here; removed - at any real strength
+  they read as a rendering bug rather than a deliberate texture.
 
 All six sliders re-render on every `input` event, coalesced through a single
 `requestAnimationFrame` so rapid dragging doesn't queue up redundant work.
+See "Resolution handling" below for how dragging stays smooth despite the
+per-frame cost of the full pipeline.
+
+## Upload
+
+The file input is triggered by clicking/tapping its `<label>` (standard
+HTML - no JS needed to open the picker). Two mobile-Safari-specific gotchas
+to not reintroduce:
+- The input must be visually hidden via the `.visually-hidden` CSS pattern
+  (absolutely positioned, 1x1px, clipped), **not** the `hidden` attribute.
+  `hidden` sets `display:none`, and WebKit can refuse to open the native
+  file-picker sheet from a label pointing at a `display:none` input.
+- Don't add a `capture` attribute (e.g. `capture="environment"`). It biases
+  iOS toward opening the camera directly instead of showing the full
+  "Photo Library / Take Photo / Browse" action sheet - which breaks picking
+  an existing photo, the primary use case here (e.g. aging an old photo).
+`createImageBitmap` is wrapped in try/catch; failures (corrupt file,
+unsupported format) surface as a message in `#uploadError` rather than
+failing silently.
 
 ## Before/after compare
 
@@ -131,10 +167,21 @@ in sync.
 
 ## Resolution handling
 
-- **Preview**: decoded image is downscaled to fit within 1400px on the
-  longest edge, redrawn into a working canvas. All live editing renders from
-  this, so slider drags stay responsive regardless of the source photo's
-  actual resolution (modern phone photos can be 20–50MP).
+The full pipeline (color pass + four spatial effects) is too expensive to
+re-run at full preview resolution on every `input` event of a dragged
+slider on a phone-class CPU without stuttering — measured around 35ms at a
+640px working size vs. ~170ms at 1400px with every effect near-maximum.
+Rather than trying to make the heavy case faster than that, the app avoids
+paying the expensive cost *while dragging*:
+
+- **Draft canvas** (640px longest edge): used for every slider `input`
+  event (fires continuously while dragging) - cheap enough to stay smooth.
+- **Full canvas** (1400px longest edge): used once on slider `change`
+  (fires once, when the drag/tap ends) for a final sharp render, and for
+  any discrete action (profile/era click, reset). Both canvases are built
+  once at image load from the same decoded `ImageBitmap`; `app.js`'s
+  `scheduleRender(useFull)` picks which one to render from, coalesced
+  through a single `requestAnimationFrame` either way.
 - **Save**: re-decodes from the original `ImageBitmap` at up to 4096px
   longest edge and runs the *same* `pipeline.render()` function at that
   resolution, so the saved file isn't limited to preview quality but is

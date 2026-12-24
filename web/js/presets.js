@@ -82,3 +82,51 @@ export const PROFILES = [
 export function getProfile(id) {
   return PROFILES.find((p) => p.id === id) || PROFILES[0];
 }
+
+// Eras are a shortcut: picking one sets all six effect sliders at once to a
+// combination evocative of that decade's typical camera/film character. They
+// layer on top of whichever Silver Film / Ficoh profile is already chosen -
+// orthogonal axis, not a replacement for it. Manually touching any slider
+// afterward deselects the era (app.js `clearEraSelection`) since the combo
+// no longer matches a preset exactly.
+//
+// grainStyle: "film" (default) is the organic, luminance-weighted monochrome
+// grain used by the three film decades. "digital" is used by the 2000s era
+// to evoke early CCD-sensor noise instead: independent per-channel noise
+// (CCD/CMOS sensor noise reads as faintly colored, unlike organic film grain)
+// that doesn't peak in the midtones the way film grain does. See
+// pixelPass.js for where this branches.
+export const ERAS = [
+  {
+    id: "era-70s",
+    name: "'70s",
+    tagline: "Faded film stock, heavy grain, warm vignette",
+    grainStyle: "film",
+    sliders: { strength: 85, grain: 55, glow: 35, chromaticAberration: 10, lightLeaks: 30, age: 55 }
+  },
+  {
+    id: "era-80s",
+    name: "'80s",
+    tagline: "Punchy consumer film stock",
+    grainStyle: "film",
+    sliders: { strength: 80, grain: 40, glow: 20, chromaticAberration: 8, lightLeaks: 15, age: 30 }
+  },
+  {
+    id: "era-90s",
+    name: "'90s",
+    tagline: "Point-and-shoot film stock, soft flash",
+    grainStyle: "film",
+    sliders: { strength: 75, grain: 35, glow: 25, chromaticAberration: 12, lightLeaks: 10, age: 20 }
+  },
+  {
+    id: "era-2000s",
+    name: "2000s",
+    tagline: "Early digicam, CCD sensor noise",
+    grainStyle: "digital",
+    sliders: { strength: 70, grain: 25, glow: 10, chromaticAberration: 20, lightLeaks: 0, age: 10 }
+  }
+];
+
+export function getEra(id) {
+  return ERAS.find((e) => e.id === id) || null;
+}

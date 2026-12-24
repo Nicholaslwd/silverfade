@@ -1,7 +1,8 @@
-import { PROFILES, getProfile } from "./presets.js";
+import { PROFILES, getProfile, ERAS, getEra } from "./presets.js";
 import { render } from "./pipeline.js";
 
-const PREVIEW_MAX_DIM = 1400;
+const DRAFT_MAX_DIM = 640; // used while actively dragging a slider - keeps drag smooth
+const PREVIEW_MAX_DIM = 1400; // used for the "settled" preview once a drag ends
 const EXPORT_MAX_DIM = 4096;
 const SLIDER_IDS = ["strength", "grain", "glow", "chromaticAberration", "lightLeaks", "age"];
 
@@ -9,6 +10,7 @@ const uploadSection = document.getElementById("uploadSection");
 const editorSection = document.getElementById("editorSection");
 const dropzone = document.getElementById("dropzone");
 const fileInput = document.getElementById("fileInput");
+const uploadError = document.getElementById("uploadError");
 
 const compareStage = document.getElementById("compareStage");
 const beforeCanvas = document.getElementById("beforeCanvas");
@@ -22,27 +24,36 @@ const saveNote = document.getElementById("saveNote");
 
 const state = {
   bitmap: null,
-  sourceWorkCanvas: null,
-  profileId: PROFILES[0].id
+  sourceDraft: null,
+  sourceFull: null,
+  profileId: PROFILES[0].id,
+  grainStyle: "film",
+  eraId: null
 };
 
 let rafId = null;
-function scheduleRender() {
+let pendingFull = false;
+function scheduleRender(useFull) {
+  pendingFull = pendingFull || useFull;
   if (rafId !== null) return;
   rafId = requestAnimationFrame(() => {
     rafId = null;
-    doRender();
+    const full = pendingFull;
+    pendingFull = false;
+    doRender(full);
   });
 }
 
-function doRender() {
-  if (!state.sourceWorkCanvas) return;
-  render(state.sourceWorkCanvas, afterCanvas, currentSettings());
+function doRender(useFull) {
+  const source = useFull ? state.sourceFull : state.sourceDraft;
+  if (!source) return;
+  render(source, afterCanvas, currentSettings());
 }
 
 function currentSettings() {
   return {
     profile: getProfile(state.profileId),
+    grainStyle: state.grainStyle,
     strength: Number(document.getElementById("strength").value),
     grain: Number(document.getElementById("grain").value),
     glow: Number(document.getElementById("glow").value),
@@ -65,23 +76,32 @@ function fitCanvas(source, maxDim) {
 
 async function loadFile(file) {
   if (!file || !file.type.startsWith("image/")) return;
-  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  uploadError.textContent = "";
+
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+  } catch (err) {
+    uploadError.textContent = "Couldn't open that photo - try a different one.";
+    return;
+  }
 
   if (state.bitmap && typeof state.bitmap.close === "function") state.bitmap.close();
   state.bitmap = bitmap;
-  state.sourceWorkCanvas = fitCanvas(bitmap, PREVIEW_MAX_DIM);
+  state.sourceFull = fitCanvas(bitmap, PREVIEW_MAX_DIM);
+  state.sourceDraft = fitCanvas(bitmap, DRAFT_MAX_DIM);
 
-  const { width, height } = state.sourceWorkCanvas;
+  const { width, height } = state.sourceFull;
   beforeCanvas.width = width;
   beforeCanvas.height = height;
-  beforeCanvas.getContext("2d").drawImage(state.sourceWorkCanvas, 0, 0);
+  beforeCanvas.getContext("2d").drawImage(state.sourceFull, 0, 0);
   compareStage.style.aspectRatio = `${width} / ${height}`;
   setSplit(0.5);
 
   uploadSection.hidden = true;
   editorSection.hidden = false;
   saveNote.textContent = "";
-  scheduleRender();
+  scheduleRender(true);
 }
 
 function buildProfilePickers() {
@@ -109,7 +129,44 @@ function selectProfile(id) {
   document.querySelectorAll(".profile-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.id === id);
   });
-  scheduleRender();
+  scheduleRender(true);
+}
+
+function buildEraPickers() {
+  const row = document.querySelector('[data-era-row]');
+  if (!row) return;
+  for (const era of ERAS) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "profile-btn";
+    btn.dataset.id = era.id;
+    btn.innerHTML = `<span class="profile-name">${era.name}</span><span class="profile-tagline">${era.tagline}</span>`;
+    btn.addEventListener("click", () => selectEra(era.id));
+    row.appendChild(btn);
+  }
+}
+
+function selectEra(id) {
+  const era = getEra(id);
+  if (!era) return;
+  state.eraId = id;
+  state.grainStyle = era.grainStyle;
+  for (const sliderId of SLIDER_IDS) {
+    document.getElementById(sliderId).value = String(era.sliders[sliderId]);
+  }
+  syncSliderOutputs();
+  document.querySelectorAll('[data-era-row] .profile-btn').forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.id === id);
+  });
+  scheduleRender(true);
+}
+
+function clearEraSelection() {
+  if (!state.eraId) return;
+  state.eraId = null;
+  document.querySelectorAll('[data-era-row] .profile-btn').forEach((btn) => {
+    btn.classList.remove("active");
+  });
 }
 
 function setSplit(fraction) {
@@ -150,7 +207,11 @@ function wireSliders() {
     const output = document.getElementById(`${id}Val`);
     input.addEventListener("input", () => {
       output.textContent = input.value;
-      scheduleRender();
+      clearEraSelection();
+      scheduleRender(false); // low-res while actively dragging, kept smooth
+    });
+    input.addEventListener("change", () => {
+      scheduleRender(true); // one sharp full-res render once the drag ends
     });
   }
 }
@@ -208,15 +269,19 @@ function wireActions() {
       if (id === "strength") continue;
       document.getElementById(id).value = "0";
     }
+    state.grainStyle = "film";
+    clearEraSelection();
     syncSliderOutputs();
-    scheduleRender();
+    scheduleRender(true);
   });
 
   newPhotoBtn.addEventListener("click", () => {
     if (state.bitmap && typeof state.bitmap.close === "function") state.bitmap.close();
     state.bitmap = null;
-    state.sourceWorkCanvas = null;
+    state.sourceDraft = null;
+    state.sourceFull = null;
     fileInput.value = "";
+    uploadError.textContent = "";
     editorSection.hidden = true;
     uploadSection.hidden = false;
     saveNote.textContent = "";
@@ -224,6 +289,7 @@ function wireActions() {
 }
 
 buildProfilePickers();
+buildEraPickers();
 syncSliderOutputs();
 wireSliders();
 wireUpload();

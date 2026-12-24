@@ -94,6 +94,28 @@ export function hslToRgb(h, s, l) {
   return [(r + m) * 255, (g + m) * 255, (b + m) * 255];
 }
 
+// Fast hue-selective saturation scale, used in the hot per-pixel loop instead
+// of a full rgbToHsl -> hslToRgb round trip. Scaling HSL saturation by a
+// factor m at fixed lightness is equivalent to scaling each channel's
+// distance from L=(max+min)/2 by m - so this skips the 0-1 normalization and
+// the hslToRgb branch chain entirely, while still needing `hue` to look up
+// the profile's hueLUT multiplier.
+export function applySaturationByHue(r, g, b, satBase, hueLUT) {
+  const max = r > g ? (r > b ? r : b) : g > b ? g : b;
+  const min = r < g ? (r < b ? r : b) : g < b ? g : b;
+  if (max === min) return [r, g, b];
+  const delta = max - min;
+  let hue;
+  if (max === r) hue = ((g - b) / delta) % 6;
+  else if (max === g) hue = (b - r) / delta + 2;
+  else hue = (r - g) / delta + 4;
+  hue *= 60;
+  if (hue < 0) hue += 360;
+  const mult = satBase * hueLUT[Math.round(hue) % 360];
+  const l = (max + min) / 2;
+  return [l + (r - l) * mult, l + (g - l) * mult, l + (b - l) * mult];
+}
+
 export function clampByte(v) {
   return v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
 }

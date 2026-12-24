@@ -24,6 +24,7 @@ export function render(sourceCanvas, destCanvas, settings) {
     profile: settings.profile,
     strength: settings.strength,
     grainAmount: settings.grain,
+    grainStyle: settings.grainStyle,
     ageAmount: settings.age
   });
   ctx.putImageData(imageData, 0, 0);

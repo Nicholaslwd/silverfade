@@ -10,22 +10,24 @@ export function applyChromaticAberration(ctx, width, height, amount) {
   const dst = ctx.createImageData(width, height);
   const sData = src.data;
   const dData = dst.data;
-  const maxShift = 6 * (amount / 100);
   const cx = width / 2;
   const cy = height / 2;
   const maxDist = Math.hypot(cx, cy) || 1;
+  // Displacement is radial and scales linearly with distance from center
+  // (0 at center, maxShift at the corner): shift = maxShift*(dist/maxDist),
+  // and the unit vector toward each pixel is (dx/dist, dy/dist), so the
+  // actual per-axis displacement (dx/dist)*shift simplifies to dx*k for a
+  // single constant k - no per-pixel sqrt/division needed.
+  const k = (6 * (amount / 100)) / maxDist;
 
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const dx = x - cx;
       const dy = y - cy;
-      const dist = Math.hypot(dx, dy);
-      const shift = maxShift * (dist / maxDist);
-      const inv = dist === 0 ? 0 : shift / dist;
-      const rx = clampInt(Math.round(x + dx * inv), 0, width - 1);
-      const ry = clampInt(Math.round(y + dy * inv), 0, height - 1);
-      const bx = clampInt(Math.round(x - dx * inv), 0, width - 1);
-      const by = clampInt(Math.round(y - dy * inv), 0, height - 1);
+      const rx = clampInt(Math.round(x + dx * k), 0, width - 1);
+      const ry = clampInt(Math.round(y + dy * k), 0, height - 1);
+      const bx = clampInt(Math.round(x - dx * k), 0, width - 1);
+      const by = clampInt(Math.round(y - dy * k), 0, height - 1);
 
       const di = (y * width + x) * 4;
       const ri = (ry * width + rx) * 4;
@@ -90,7 +92,7 @@ export function applyLightLeaks(ctx, width, height, amount) {
   ctx.restore();
 }
 
-// Vignette + dust/scratches. The warm fade/lift part of "age" is handled in
+// Vignette + dust specks. The warm fade/lift part of "age" is handled in
 // pixelPass.js (cheap, per-pixel); this is just the spatial half.
 export function applyAgeOverlay(ctx, width, height, amount) {
   if (amount <= 0) return;
@@ -110,18 +112,6 @@ export function applyAgeOverlay(ctx, width, height, amount) {
 
   const rand = mulberry32(hashDims(width, height));
   ctx.save();
-  ctx.strokeStyle = "rgba(255,255,255,0.5)";
-  const scratchCount = Math.round(4 * strength);
-  for (let i = 0; i < scratchCount; i++) {
-    ctx.globalAlpha = 0.5 * strength;
-    const x = rand() * width;
-    ctx.lineWidth = 1 + rand() * 1.5;
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x + (rand() - 0.5) * 40, height);
-    ctx.stroke();
-  }
-
   ctx.fillStyle = "rgba(255,255,255,0.6)";
   const speckCount = Math.round(30 * strength);
   for (let i = 0; i < speckCount; i++) {

@@ -15,7 +15,7 @@
 //   6. age fade (lifted blacks, pulled highlights, warm cast)
 //   7. grain (luminance-weighted monochrome noise)
 
-import { compileProfile, rgbToHsl, hslToRgb, clampByte } from "./colorMath.js";
+import { compileProfile, applySaturationByHue, clampByte } from "./colorMath.js";
 
 const NORMALIZE_PULL = 0.06; // fixed, mild - see rationale above
 const NORMALIZE_SAT = 0.94;
@@ -32,7 +32,7 @@ function highlightWeight(lum01, edge) {
   return w < 0 ? 0 : w > 1 ? 1 : w;
 }
 
-export function applyColorPass(imageData, { profile, strength, grainAmount, ageAmount }) {
+export function applyColorPass(imageData, { profile, strength, grainAmount, grainStyle, ageAmount }) {
   const { data } = imageData;
   const { lut, hueLUT } = compileProfile(profile);
   const strengthF = strength / 100;
@@ -70,11 +70,13 @@ export function applyColorPass(imageData, { profile, strength, grainAmount, ageA
     }
 
     if (!monochrome) {
-      const [h, s, l] = rgbToHsl(clampByte(r), clampByte(g), clampByte(b));
-      const hueMult = hueLUT[Math.round(h) % 360];
-      let s2 = s * satBase * NORMALIZE_SAT * hueMult;
-      s2 = s2 < 0 ? 0 : s2 > 1 ? 1 : s2;
-      [r, g, b] = hslToRgb(h, s2, l);
+      [r, g, b] = applySaturationByHue(
+        clampByte(r),
+        clampByte(g),
+        clampByte(b),
+        satBase * NORMALIZE_SAT,
+        hueLUT
+      );
     }
 
     r = r0 + (r - r0) * strengthF;
@@ -96,12 +98,22 @@ export function applyColorPass(imageData, { profile, strength, grainAmount, ageA
     }
 
     if (grainF > 0) {
-      const lum01 = (r + g + b) / (3 * 255);
-      const weight = 4 * lum01 * (1 - lum01);
-      const noise = (Math.random() - 0.5) * 2 * 34 * grainF * weight;
-      r += noise;
-      g += noise;
-      b += noise;
+      if (grainStyle === "digital") {
+        // CCD/early-digicam noise: independent per-channel, roughly uniform
+        // across tones (slightly stronger in shadows), unlike organic grain.
+        const lum01 = (r + g + b) / (3 * 255);
+        const weight = 1 - lum01 * 0.5;
+        r += (Math.random() - 0.5) * 2 * 30 * grainF * weight;
+        g += (Math.random() - 0.5) * 2 * 30 * grainF * weight;
+        b += (Math.random() - 0.5) * 2 * 30 * grainF * weight;
+      } else {
+        const lum01 = (r + g + b) / (3 * 255);
+        const weight = 4 * lum01 * (1 - lum01);
+        const noise = (Math.random() - 0.5) * 2 * 34 * grainF * weight;
+        r += noise;
+        g += noise;
+        b += noise;
+      }
     }
 
     data[i] = clampByte(r);

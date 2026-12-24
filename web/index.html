@@ -22,7 +22,8 @@
       <span class="dropzone-title">Choose or take a photo</span>
       <span class="dropzone-sub">Nothing leaves your phone</span>
     </label>
-    <input type="file" id="fileInput" accept="image/*" capture="environment" hidden>
+    <input type="file" id="fileInput" accept="image/*" class="visually-hidden">
+    <p class="upload-error" id="uploadError" aria-live="polite"></p>
   </section>
 
   <section id="editorSection" class="editor-section" hidden>
@@ -36,7 +37,7 @@
         <span>After</span>
       </div>
     </div>
-    <input type="range" id="compareRange" class="visually-hidden-range" min="0" max="100" value="50" aria-label="Before and after comparison">
+    <input type="range" id="compareRange" class="visually-hidden" min="0" max="100" value="50" aria-label="Before and after comparison">
 
     <div class="profile-picker">
       <div class="profile-group">
@@ -46,6 +47,10 @@
       <div class="profile-group">
         <h2 class="brand-label">Ficoh</h2>
         <div class="profile-row" data-brand="ficoh"></div>
+      </div>
+      <div class="profile-group">
+        <h2 class="brand-label">Era</h2>
+        <div class="profile-row" data-era-row></div>
       </div>
     </div>
 
