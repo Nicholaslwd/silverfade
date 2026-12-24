@@ -1,14 +1,15 @@
 import { PROFILES, getProfile, ERAS, getEra } from "./presets.js";
 import { render } from "./pipeline.js";
 
-// Resolution budgets are in total pixel count (megapixels), not longest-edge,
-// so they bound actual per-pixel processing cost consistently regardless of
-// aspect ratio. Draft/preview intentionally process well under the photo's
-// native resolution - at 1:1 zoom on a phone screen the difference isn't
-// visible, and it's the main lever for keeping slider drags smooth (a 48MP
-// iPhone photo is ~20x more pixels than this preview cap).
-const DRAFT_MAX_PIXELS = 480_000; // ~0.48MP - used while actively dragging a slider
-const PREVIEW_MAX_PIXELS = 2_000_000; // ~2MP - used for the "settled" preview once a drag ends
+// Resolution budget is in total pixel count (megapixels), not longest-edge,
+// so it bounds actual per-pixel processing cost consistently regardless of
+// aspect ratio. At 1:1 zoom on a phone screen, a 2MP preview and a 12-48MP
+// original are visually indistinguishable - this is about keeping each
+// render cheap, not a visible quality cap. There's no smaller "draft" tier:
+// sliders only trigger a render on release (see wireSliders/wireEraSlider),
+// not continuously while dragging, so every render already only has to
+// happen once per gesture rather than many times per second.
+const PREVIEW_MAX_PIXELS = 2_000_000; // ~2MP
 // ~16MP - intentionally short of the photo's true original resolution on
 // modern 48MP phones. iOS Safari has historically hard-capped canvases at
 // 4096x4096 (~16.78M px total) regardless of aspect ratio; iOS 18 raised
@@ -46,7 +47,6 @@ const DEFAULT_SLIDERS = { strength: 70, grain: 0, glow: 0, chromaticAberration: 
 
 const state = {
   bitmap: null,
-  sourceDraft: null,
   sourceFull: null,
   profileId: PROFILES[0].id,
   eraId: ERAS[DEFAULT_ERA_INDEX].id,
@@ -55,22 +55,17 @@ const state = {
 };
 
 let rafId = null;
-let pendingFull = false;
-function scheduleRender(useFull) {
-  pendingFull = pendingFull || useFull;
+function scheduleRender() {
   if (rafId !== null) return;
   rafId = requestAnimationFrame(() => {
     rafId = null;
-    const full = pendingFull;
-    pendingFull = false;
-    doRender(full);
+    doRender();
   });
 }
 
-function doRender(useFull) {
-  const source = useFull ? state.sourceFull : state.sourceDraft;
-  if (!source) return;
-  render(source, afterCanvas, currentSettings());
+function doRender() {
+  if (!state.sourceFull) return;
+  render(state.sourceFull, afterCanvas, currentSettings());
 }
 
 function currentSettings() {
@@ -114,7 +109,6 @@ async function loadFile(file) {
   if (state.bitmap && typeof state.bitmap.close === "function") state.bitmap.close();
   state.bitmap = bitmap;
   state.sourceFull = fitCanvasToPixelBudget(bitmap, PREVIEW_MAX_PIXELS);
-  state.sourceDraft = fitCanvasToPixelBudget(bitmap, DRAFT_MAX_PIXELS);
 
   const { width, height } = state.sourceFull;
   beforeCanvas.width = width;
@@ -126,7 +120,7 @@ async function loadFile(file) {
   uploadSection.hidden = true;
   editorSection.hidden = false;
   saveNote.textContent = "";
-  scheduleRender(true);
+  scheduleRender();
 }
 
 function buildProfilePickers() {
@@ -154,7 +148,7 @@ function selectProfile(id) {
   document.querySelectorAll(".profile-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.id === id);
   });
-  scheduleRender(true);
+  scheduleRender();
 }
 
 function buildEraTicks() {
@@ -179,12 +173,17 @@ function applyEraByIndex(index) {
 }
 
 function wireEraSlider() {
+  // The thumb position and tick/label highlight update instantly on every
+  // "input" event (native browser behavior + cheap DOM text/class writes -
+  // free, no re-render) so dragging always feels responsive regardless of
+  // how long a render takes. The actual image re-render only happens once,
+  // on "change" (fires once, when the drag/tap ends) - see wireSliders for
+  // why this matters more than any resolution/canvas optimization does.
   eraSlider.addEventListener("input", () => {
     applyEraByIndex(Number(eraSlider.value));
-    scheduleRender(false); // low-res while actively dragging, kept smooth
   });
   eraSlider.addEventListener("change", () => {
-    scheduleRender(true); // one sharp full-res render once the drag ends
+    scheduleRender();
   });
 }
 
@@ -221,15 +220,23 @@ function syncSliderOutputs() {
 }
 
 function wireSliders() {
+  // Deliberately asymmetric: "input" (fires continuously while dragging)
+  // only updates the live number readout - cheap text, never blocked by
+  // the render pipeline, so the thumb always tracks the touch exactly.
+  // The image itself only re-renders once, on "change" (fires once, when
+  // the drag/tap ends). Re-rendering on every "input" event was tried
+  // first and still felt sluggish on a real phone even after the
+  // willReadFrequently/resolution fixes - because *any* main-thread work
+  // competing with the drag gesture reads as lag, no matter how fast that
+  // work is. Don't reintroduce a render on "input".
   for (const id of SLIDER_IDS) {
     const input = document.getElementById(id);
     const output = document.getElementById(`${id}Val`);
     input.addEventListener("input", () => {
       output.textContent = input.value;
-      scheduleRender(false); // low-res while actively dragging, kept smooth
     });
     input.addEventListener("change", () => {
-      scheduleRender(true); // one sharp full-res render once the drag ends
+      scheduleRender();
     });
   }
 }
@@ -294,7 +301,6 @@ function wireActions() {
   newPhotoBtn.addEventListener("click", () => {
     if (state.bitmap && typeof state.bitmap.close === "function") state.bitmap.close();
     state.bitmap = null;
-    state.sourceDraft = null;
     state.sourceFull = null;
     fileInput.value = "";
     uploadError.textContent = "";

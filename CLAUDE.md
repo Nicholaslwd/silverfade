@@ -59,12 +59,23 @@ only touch `presets.js` (data) or `effects.js`/`pixelPass.js` (math) — not
   original per pixel, including for monochrome profiles — so "Hard
   Monochrome" at partial strength intentionally lets some original color
   bleed back through. That's expected, not a bug.
-- **Resolution budgets are in total pixel count, not longest-edge**
+- **Resolution budget is in total pixel count, not longest-edge**
   (`fitCanvasToPixelBudget` in `app.js`) — bounds actual processing cost
-  consistently regardless of aspect ratio. Draft ~0.48MP (dragging), full/
-  settled ~2MP (release + discrete actions), export ~16MP (Save). The two
-  live-editing paths share the exact same `pipeline.js` `render()` function
-  as Save so preview and export always match, just at different sizes.
+  consistently regardless of aspect ratio. One preview tier (~2MP) covers
+  all live editing; export is ~16MP (Save). Both share the exact same
+  `pipeline.js` `render()` function so preview and export always match,
+  just at different sizes. There's no separate smaller "draft" tier for
+  mid-drag anymore — see the slider-behavior bullet below for why it
+  stopped being needed.
+- **Sliders only re-render on release, not while dragging** — `input`
+  events (fire continuously while dragging) only update the live number
+  label; `change` (fires once, on release) is what actually calls
+  `scheduleRender()`. This was added *after* the `willReadFrequently` fix
+  below and the resolution work, because even a fast render still read as
+  lag when it competed with an active drag gesture for the main thread —
+  the fix had to be behavioral (don't render mid-drag at all), not just
+  computational (make the render faster). Don't re-add a render call to a
+  slider's `input` handler.
 - **Export caps at 16MP, not the photo's true original resolution** — a
   deliberate safety margin, not a quality cap. iOS Safari has historically
   hard-capped canvases at 4096×4096 (~16.78M px total) regardless of aspect
@@ -83,8 +94,9 @@ only touch `presets.js` (data) or `effects.js`/`pixelPass.js` (math) — not
   slider-dragging on real phones — researched and confirmed: reading pixels
   back from a GPU-backed canvas forces an expensive GPU→CPU sync on *every
   call*, regardless of how small the canvas is, so shrinking resolution
-  alone (draft/full were already well under 1-2MP before this fix) doesn't
-  touch this cost. Don't merge the two canvases/contexts back into one —
+  alone (the preview tier was already well under 2MP before this fix)
+  doesn't touch this cost. Don't merge the two canvases/contexts back into
+  one —
   `willReadFrequently` disables GPU acceleration for the *whole* context it's
   set on, so putting the gradient effects on the same context would trade
   this slowdown for a different one.

@@ -174,23 +174,28 @@ Grain is the one intentional exception — it uses raw `Math.random()` per
 pixel per render because fresh noise each frame reads as grain, not a
 texture overlay.
 
-**Performance**: any per-pixel loop you add runs on every slider drag frame
-at the ~0.48MP "draft" size and once more at ~2MP on release (`app.js`'s
-`scheduleRender`/`doRender` — see `notes/spec.md` "Resolution handling").
-Avoid `Math.hypot`/`sqrt` or divisions inside the innermost loop if a
-cheaper equivalent exists (see how `applyChromaticAberration` reduced a
-per-pixel `sqrt` to one constant computed outside the loop) — per-pixel
-constant-factor cost compounds fast at millions of pixels. If your effect
-needs `getImageData`/`putImageData`, do it on `pipeline.js`'s dedicated
-`willReadFrequently` pixel canvas (see its top-of-file comment), not on the
-GPU-accelerated `destCanvas` that the gradient/`drawImage` effects use —
-mixing the two on one context is the exact mobile-Safari slowdown that
-canvas setup exists to avoid. Measure with the pattern in the next section
-before assuming a change is fine — resolution and JS-side constant-factor
-work are not the only costs; a documented, confirmed-by-research one is
-`getImageData`/`putImageData` forcing a GPU→CPU readback sync on a
-GPU-backed canvas, independent of resolution (see `notes/spec.md`,
-"Why editing felt slow...").
+**Performance**: any per-pixel loop you add runs once per render at the
+~2MP preview size (`app.js`'s `scheduleRender`/`doRender`, triggered on
+slider `change`/release - not continuously while dragging, see
+`notes/spec.md` "Controls") and again at up to ~16MP on Save. Avoid
+`Math.hypot`/`sqrt` or divisions inside the innermost loop if a cheaper
+equivalent exists (see how `applyChromaticAberration` reduced a per-pixel
+`sqrt` to one constant computed outside the loop) — per-pixel
+constant-factor cost compounds fast at millions of pixels, especially at
+Save's higher resolution. If your effect needs `getImageData`/
+`putImageData`, do it on `pipeline.js`'s dedicated `willReadFrequently`
+pixel canvas (see its top-of-file comment), not on the GPU-accelerated
+`destCanvas` that the gradient/`drawImage` effects use — mixing the two on
+one context is the exact mobile-Safari slowdown that canvas setup exists to
+avoid. Measure with the pattern in the next section before assuming a
+change is fine — resolution and JS-side constant-factor work are not the
+only costs that matter here; two documented, confirmed-by-research/testing
+ones are `getImageData`/`putImageData` forcing a GPU→CPU readback sync on a
+GPU-backed canvas (independent of resolution), and *any* main-thread work
+at all competing with an active drag gesture reading as lag regardless of
+how fast that work is (see `notes/spec.md`, "Why editing felt slow...").
+That second one is why sliders don't render on `input` anymore at all -
+don't add a new control that renders continuously while being dragged.
 
 ## Verifying a change
 
@@ -215,12 +220,16 @@ Two things worth doing deliberately rather than by habit:
   `page.waitForEvent('filechooser')` raced against `page.click('#dropzone')`,
   then `chooser.setFiles(path)`.
 - **Performance-sensitive changes**: don't estimate — measure, and not just
-  in a desktop headless browser. `page.evaluate` can `import('./js/pipeline.js')`
-  directly and time `render()` in a loop against synthetic canvases at
-  ~0.48MP and ~2MP with every slider near max, using `performance.now()` —
-  useful for catching regressions in the JS math itself, but it will *not*
-  surface GPU-readback-sync costs the way a real phone does (that's exactly
-  what made the app feel slow despite a clean desktop benchmark the first
-  time around). Treat a desktop timing pass as a floor, not proof of mobile
-  performance, and prefer testing a real change on an actual phone over the
-  LAN (see `CLAUDE.md` "Running it") when in doubt.
+  in a desktop headless browser, and not just render timing in isolation.
+  `page.evaluate` can `import('./js/pipeline.js')` directly and time
+  `render()` in a loop against a synthetic ~2MP canvas with every slider
+  near max, using `performance.now()` — useful for catching regressions in
+  the JS math itself, but it will *not* surface GPU-readback-sync costs the
+  way a real phone does, and it can't surface "fast in isolation but still
+  feels laggy while dragging" at all, since that's a main-thread-contention
+  problem, not a raw-speed one (both turned out to be true here - see
+  `notes/spec.md` "Why editing felt slow"). Treat a desktop timing pass as
+  a floor, not proof of mobile performance or of a smooth drag feel, and
+  prefer testing a real change on an actual phone over the LAN (see
+  `CLAUDE.md` "Running it") when in doubt - especially for anything
+  touching slider event wiring.

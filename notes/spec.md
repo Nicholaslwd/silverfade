@@ -115,8 +115,10 @@ reproductions — treat the look, not the numbers, as the spec.
   to distance from center. Implemented as a single constant scale factor on
   each pixel's offset-from-center vector rather than a per-pixel
   `sqrt`/divide (the two are mathematically equivalent — see the comment in
-  `effects.js`), which matters for interactive performance since this runs
-  on every drag frame.
+  `effects.js`) - cheap constant-factor wins like this still matter even
+  though renders are no longer triggered continuously while dragging (see
+  below), since the same code also runs on every full-resolution settle and
+  on Save.
 - **Light Leaks** (0–100, default 0) — two fixed warm radial gradients
   (opposite corners), screen-blended.
 - **Era** — a discrete 4-stop slider (`'70s` / `'80s` / `'90s` / `00s`), not
@@ -142,10 +144,19 @@ reproductions — treat the look, not the numbers, as the spec.
   values whenever you picked a decade, which fought with wanting to dial in
   your own look while still picking "how faded."
 
-All sliders re-render on every `input` event, coalesced through a single
-`requestAnimationFrame` so rapid dragging doesn't queue up redundant work.
-See "Resolution handling" below for how dragging stays smooth despite the
-per-frame cost of the full pipeline.
+All sliders (including Era) are deliberately asymmetric about when they
+update what: the `input` event (fires continuously while dragging) only
+updates the live number/label readout - cheap text, never competing with
+the render pipeline for the main thread, so the thumb always tracks the
+touch exactly. The actual image only re-renders once, on `change` (fires
+once, when the drag/tap ends), coalesced through a single
+`requestAnimationFrame`. This was a deliberate correction: rendering on
+every `input` event was the original design, and still felt sluggish on a
+real phone even after the willReadFrequently/resolution fixes below -
+because *any* main-thread work competing with an active drag gesture reads
+as lag, independent of how fast that work actually is. Don't reintroduce a
+render on `input` - see "Resolution handling" below for what else was tried
+first.
 
 **Reset** restores the *entire* edit state, not just the sliders: Profile
 back to `PROFILES[0]` (Provina), Era back to index 0 (`'70s`), and
@@ -257,21 +268,22 @@ in sync.
 
 ## Resolution handling
 
-Budgets are in **total pixel count (megapixels)**, not longest-edge, so they
-bound actual per-pixel processing cost consistently regardless of a photo's
-aspect ratio (`fitCanvasToPixelBudget` in `app.js`):
+Budget is in **total pixel count (megapixels)**, not longest-edge, so it
+bounds actual per-pixel processing cost consistently regardless of a
+photo's aspect ratio (`fitCanvasToPixelBudget` in `app.js`):
 
-- **Draft canvas** (~0.48MP): used for every slider `input` event (fires
-  continuously while dragging) - cheap enough to stay smooth.
-- **Full/settled canvas** (~2MP): used once on slider `change` (fires once,
-  when the drag/tap ends) for a sharper render, and for any discrete action
-  (profile click, era slider move, reset). Both canvases are built once at
-  image load from the same decoded `ImageBitmap`; `app.js`'s
-  `scheduleRender(useFull)` picks which one to render from, coalesced
-  through a single `requestAnimationFrame` either way. At normal phone-
-  screen viewing size, 2MP and a 12-48MP original are visually
-  indistinguishable - this budget is about keeping editing responsive, not
-  a visible quality cap.
+- **Preview canvas** (~2MP): the only resolution used while actively
+  editing - built once at image load from the decoded `ImageBitmap`, and
+  rendered into on any slider `change` (fires once, when a drag/tap ends)
+  or discrete action (profile click, reset), via `app.js`'s
+  `scheduleRender()`, coalesced through a single `requestAnimationFrame`.
+  There's no separate smaller "draft" tier for *during* a drag - see
+  "Controls" above for why that's no longer needed: sliders don't trigger a
+  render on `input` at all anymore, only on release, so every render
+  already happens at most once per gesture rather than continuously. At
+  normal phone-screen viewing size, 2MP and a 12-48MP original are visually
+  indistinguishable - this budget is about keeping each render cheap, not a
+  visible quality cap.
 - **Save** (~16MP cap): re-decodes from the original `ImageBitmap` and runs
   the *same* `pipeline.render()` function at up to 16 million total pixels.
   This is a safety cap, not a quality one: iOS Safari has historically hard
@@ -287,22 +299,36 @@ aspect ratio (`fitCanvasToPixelBudget` in `app.js`):
 - EXIF orientation is handled via `createImageBitmap(file, { imageOrientation:
   "from-image" })`, so portrait photos taken on an iPhone come in upright.
 
-### Why editing felt slow even though preview resolution was already small
+### Why editing felt slow - two separate fixes, not one
 
-Resolution wasn't actually the bottleneck - draft/preview were already well
-under 1-2MP before this was investigated. The real cost, confirmed by
-researching documented mobile-browser Canvas2D behavior: `getImageData`/
-`putImageData` on a canvas backed by the default GPU-accelerated surface
-forces an expensive GPU→CPU readback sync on *every call*, independent of
-resolution - invisible in a desktop benchmark, a real stall on a phone.
-`pipeline.js` now does all pixel-level work (`getImageData`/`putImageData`,
-color pass, chromatic aberration) on a dedicated, reused canvas created with
-`{ willReadFrequently: true }`, which backs it with a CPU-resident buffer
-instead. The GPU-accelerated `destCanvas` is reserved for the `drawImage`/
-gradient-based spatial effects (glow, light leaks, age vignette) - setting
-`willReadFrequently` on a context used for *those* would have traded one
-slowdown for another, since it disables GPU acceleration for the whole
-context, not just the pixel-read calls.
+This took two rounds to actually resolve, and both are worth keeping in
+mind since either regressing on its own would bring the lag back:
+
+1. **Resolution wasn't the bottleneck.** Draft/preview were already well
+   under 1-2MP before this was investigated - shrinking them further
+   wouldn't have helped. The real cost, confirmed by researching documented
+   mobile-browser Canvas2D behavior: `getImageData`/`putImageData` on a
+   canvas backed by the default GPU-accelerated surface forces an expensive
+   GPU→CPU readback sync on *every call*, independent of resolution -
+   invisible in a desktop benchmark, a real stall on a phone. `pipeline.js`
+   now does all pixel-level work (`getImageData`/`putImageData`, color
+   pass, chromatic aberration) on a dedicated, reused canvas created with
+   `{ willReadFrequently: true }`, which backs it with a CPU-resident
+   buffer instead. The GPU-accelerated `destCanvas` is reserved for the
+   `drawImage`/gradient-based spatial effects (glow, light leaks, age
+   vignette) - setting `willReadFrequently` on a context used for *those*
+   would have traded one slowdown for another, since it disables GPU
+   acceleration for the whole context, not just the pixel-read calls.
+2. **Even after fix 1, re-rendering on every slider `input` event still
+   felt sluggish on a real phone.** The lesson: *any* main-thread work
+   competing with an active drag gesture reads as lag, no matter how fast
+   that work actually is in isolation - a render that completes in a few
+   milliseconds can still make a 120Hz touch-tracking slider feel behind
+   the finger if it's competing for the same thread on every frame. The
+   fix was behavioral, not computational: sliders (see "Controls" above)
+   now only update their live number label on `input`, and only trigger an
+   actual re-render once, on `change` (release). The thumb's own movement
+   is native browser behavior and was never actually the slow part.
 
 **Considered and explicitly not done** (don't attempt these without new
 evidence that 1-2 above aren't enough, profiled on a real device - not
@@ -317,7 +343,9 @@ not a confirmed win, for real complexity cost. OffscreenCanvas + a Web
 Worker (move pixel math off the main thread entirely) is a legitimate
 further step if 1-2 above turn out insufficient on real hardware, but is
 the highest-complexity option researched and was deliberately saved for
-if/when it's actually needed.
+if/when it's actually needed - and is less likely to be necessary now that
+fix 2 above removes the continuous per-frame render load it would have
+been offloading in the first place.
 
 ## Explicitly out of scope (for now)
 
