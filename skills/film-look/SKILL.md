@@ -175,14 +175,22 @@ pixel per render because fresh noise each frame reads as grain, not a
 texture overlay.
 
 **Performance**: any per-pixel loop you add runs on every slider drag frame
-at the 640px "draft" size and once more at 1400px on release (`app.js`'s
+at the ~0.48MP "draft" size and once more at ~2MP on release (`app.js`'s
 `scheduleRender`/`doRender` — see `notes/spec.md` "Resolution handling").
 Avoid `Math.hypot`/`sqrt` or divisions inside the innermost loop if a
 cheaper equivalent exists (see how `applyChromaticAberration` reduced a
-per-pixel `sqrt` to one constant computed outside the loop) — at full
-resolution that's ~1.3M pixels, so per-pixel constant-factor cost compounds
-fast. Measure with the pattern in the next section before assuming a change
-is fine.
+per-pixel `sqrt` to one constant computed outside the loop) — per-pixel
+constant-factor cost compounds fast at millions of pixels. If your effect
+needs `getImageData`/`putImageData`, do it on `pipeline.js`'s dedicated
+`willReadFrequently` pixel canvas (see its top-of-file comment), not on the
+GPU-accelerated `destCanvas` that the gradient/`drawImage` effects use —
+mixing the two on one context is the exact mobile-Safari slowdown that
+canvas setup exists to avoid. Measure with the pattern in the next section
+before assuming a change is fine — resolution and JS-side constant-factor
+work are not the only costs; a documented, confirmed-by-research one is
+`getImageData`/`putImageData` forcing a GPU→CPU readback sync on a
+GPU-backed canvas, independent of resolution (see `notes/spec.md`,
+"Why editing felt slow...").
 
 ## Verifying a change
 
@@ -206,9 +214,13 @@ Two things worth doing deliberately rather than by habit:
   prevent. Test the actual click path instead:
   `page.waitForEvent('filechooser')` raced against `page.click('#dropzone')`,
   then `chooser.setFiles(path)`.
-- **Performance-sensitive changes**: don't estimate — measure. `page.evaluate`
-  can `import('./js/pipeline.js')` directly and time `render()` in a loop
-  against synthetic canvases at 640px and 1400px with every slider near
-  max, using `performance.now()`. That's how the ~35ms draft / ~170ms full
-  figures in `notes/spec.md` were produced; redo it after any change to the
-  per-pixel loops to see if it moved.
+- **Performance-sensitive changes**: don't estimate — measure, and not just
+  in a desktop headless browser. `page.evaluate` can `import('./js/pipeline.js')`
+  directly and time `render()` in a loop against synthetic canvases at
+  ~0.48MP and ~2MP with every slider near max, using `performance.now()` —
+  useful for catching regressions in the JS math itself, but it will *not*
+  surface GPU-readback-sync costs the way a real phone does (that's exactly
+  what made the app feel slow despite a clean desktop benchmark the first
+  time around). Treat a desktop timing pass as a floor, not proof of mobile
+  performance, and prefer testing a real change on an actual phone over the
+  LAN (see `CLAUDE.md` "Running it") when in doubt.

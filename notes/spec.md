@@ -257,27 +257,67 @@ in sync.
 
 ## Resolution handling
 
-The full pipeline (color pass + four spatial effects) is too expensive to
-re-run at full preview resolution on every `input` event of a dragged
-slider on a phone-class CPU without stuttering — measured around 35ms at a
-640px working size vs. ~170ms at 1400px with every effect near-maximum.
-Rather than trying to make the heavy case faster than that, the app avoids
-paying the expensive cost *while dragging*:
+Budgets are in **total pixel count (megapixels)**, not longest-edge, so they
+bound actual per-pixel processing cost consistently regardless of a photo's
+aspect ratio (`fitCanvasToPixelBudget` in `app.js`):
 
-- **Draft canvas** (640px longest edge): used for every slider `input`
-  event (fires continuously while dragging) - cheap enough to stay smooth.
-- **Full canvas** (1400px longest edge): used once on slider `change`
-  (fires once, when the drag/tap ends) for a final sharp render, and for
-  any discrete action (profile/era click, reset). Both canvases are built
-  once at image load from the same decoded `ImageBitmap`; `app.js`'s
+- **Draft canvas** (~0.48MP): used for every slider `input` event (fires
+  continuously while dragging) - cheap enough to stay smooth.
+- **Full/settled canvas** (~2MP): used once on slider `change` (fires once,
+  when the drag/tap ends) for a sharper render, and for any discrete action
+  (profile click, era slider move, reset). Both canvases are built once at
+  image load from the same decoded `ImageBitmap`; `app.js`'s
   `scheduleRender(useFull)` picks which one to render from, coalesced
-  through a single `requestAnimationFrame` either way.
-- **Save**: re-decodes from the original `ImageBitmap` at up to 4096px
-  longest edge and runs the *same* `pipeline.render()` function at that
-  resolution, so the saved file isn't limited to preview quality but is
-  still capped to avoid pathological memory use on extremely large photos.
+  through a single `requestAnimationFrame` either way. At normal phone-
+  screen viewing size, 2MP and a 12-48MP original are visually
+  indistinguishable - this budget is about keeping editing responsive, not
+  a visible quality cap.
+- **Save** (~16MP cap): re-decodes from the original `ImageBitmap` and runs
+  the *same* `pipeline.render()` function at up to 16 million total pixels.
+  This is a safety cap, not a quality one: iOS Safari has historically hard
+  capped canvases at 4096×4096 (~16.78M px) regardless of aspect ratio,
+  silently producing a blank result rather than an error if exceeded; iOS 18
+  raised that to 8192×8192 (~67M px), but this app has no reliable way to
+  detect which the visitor is running, so it stays under the older,
+  universal limit rather than gambling. For a standard 12MP iPhone photo
+  (the default non-ProRAW capture size) this cap never engages at all -
+  "original resolution" and "under 16MP" are the same file. Only very-high-
+  resolution captures (ProRAW/48MP mode) get scaled down, proportionally,
+  to fit - see the Playwright-verified numbers in `CLAUDE.md`.
 - EXIF orientation is handled via `createImageBitmap(file, { imageOrientation:
   "from-image" })`, so portrait photos taken on an iPhone come in upright.
+
+### Why editing felt slow even though preview resolution was already small
+
+Resolution wasn't actually the bottleneck - draft/preview were already well
+under 1-2MP before this was investigated. The real cost, confirmed by
+researching documented mobile-browser Canvas2D behavior: `getImageData`/
+`putImageData` on a canvas backed by the default GPU-accelerated surface
+forces an expensive GPU→CPU readback sync on *every call*, independent of
+resolution - invisible in a desktop benchmark, a real stall on a phone.
+`pipeline.js` now does all pixel-level work (`getImageData`/`putImageData`,
+color pass, chromatic aberration) on a dedicated, reused canvas created with
+`{ willReadFrequently: true }`, which backs it with a CPU-resident buffer
+instead. The GPU-accelerated `destCanvas` is reserved for the `drawImage`/
+gradient-based spatial effects (glow, light leaks, age vignette) - setting
+`willReadFrequently` on a context used for *those* would have traded one
+slowdown for another, since it disables GPU acceleration for the whole
+context, not just the pixel-read calls.
+
+**Considered and explicitly not done** (don't attempt these without new
+evidence that 1-2 above aren't enough, profiled on a real device - not
+assumed from general advice): baking the profile's tone-curve/split-tone/
+saturation chain into a precomputed 3D color LUT (a standard technique in
+real color-grading tools) was researched and rejected for now - our
+per-pixel math is already cheap (a handful of multiply-adds, no trig/
+matrix ops), and a 3D LUT's scattered 8-corner memory reads are large
+enough (a 33³ grid is ~430KB) to risk being *less* cache-friendly than the
+current small 256-entry 1D LUTs, not more - a plausible wash or regression,
+not a confirmed win, for real complexity cost. OffscreenCanvas + a Web
+Worker (move pixel math off the main thread entirely) is a legitimate
+further step if 1-2 above turn out insufficient on real hardware, but is
+the highest-complexity option researched and was deliberately saved for
+if/when it's actually needed.
 
 ## Explicitly out of scope (for now)
 

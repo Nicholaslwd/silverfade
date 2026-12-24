@@ -1,9 +1,24 @@
 import { PROFILES, getProfile, ERAS, getEra } from "./presets.js";
 import { render } from "./pipeline.js";
 
-const DRAFT_MAX_DIM = 640; // used while actively dragging a slider - keeps drag smooth
-const PREVIEW_MAX_DIM = 1400; // used for the "settled" preview once a drag ends
-const EXPORT_MAX_DIM = 4096;
+// Resolution budgets are in total pixel count (megapixels), not longest-edge,
+// so they bound actual per-pixel processing cost consistently regardless of
+// aspect ratio. Draft/preview intentionally process well under the photo's
+// native resolution - at 1:1 zoom on a phone screen the difference isn't
+// visible, and it's the main lever for keeping slider drags smooth (a 48MP
+// iPhone photo is ~20x more pixels than this preview cap).
+const DRAFT_MAX_PIXELS = 480_000; // ~0.48MP - used while actively dragging a slider
+const PREVIEW_MAX_PIXELS = 2_000_000; // ~2MP - used for the "settled" preview once a drag ends
+// ~16MP - intentionally short of the photo's true original resolution on
+// modern 48MP phones. iOS Safari has historically hard-capped canvases at
+// 4096x4096 (~16.78M px total) regardless of aspect ratio; iOS 18 raised
+// that to 8192x8192 (~67M px), but this app can't reliably detect which the
+// visitor's phone is on, and a too-large canvas fails *silently* (blank
+// output) rather than throwing - so this stays under the older, universal
+// limit rather than gambling on iOS 18+. For a typical 12MP iPhone photo
+// (the default non-ProRAW capture size) this cap never actually engages -
+// "original resolution" and "16MP" are the same number.
+const EXPORT_MAX_PIXELS = 16_000_000;
 const SLIDER_IDS = ["strength", "grain", "glow", "chromaticAberration", "lightLeaks"];
 const DEFAULT_ERA_INDEX = 0; // '70s - strongest fade, "on by default" philosophy
 
@@ -72,8 +87,9 @@ function currentSettings() {
   };
 }
 
-function fitCanvas(source, maxDim) {
-  const scale = Math.min(1, maxDim / Math.max(source.width, source.height));
+function fitCanvasToPixelBudget(source, maxPixels) {
+  const currentPixels = source.width * source.height;
+  const scale = Math.min(1, Math.sqrt(maxPixels / currentPixels));
   const w = Math.max(1, Math.round(source.width * scale));
   const h = Math.max(1, Math.round(source.height * scale));
   const c = document.createElement("canvas");
@@ -97,8 +113,8 @@ async function loadFile(file) {
 
   if (state.bitmap && typeof state.bitmap.close === "function") state.bitmap.close();
   state.bitmap = bitmap;
-  state.sourceFull = fitCanvas(bitmap, PREVIEW_MAX_DIM);
-  state.sourceDraft = fitCanvas(bitmap, DRAFT_MAX_DIM);
+  state.sourceFull = fitCanvasToPixelBudget(bitmap, PREVIEW_MAX_PIXELS);
+  state.sourceDraft = fitCanvasToPixelBudget(bitmap, DRAFT_MAX_PIXELS);
 
   const { width, height } = state.sourceFull;
   beforeCanvas.width = width;
@@ -238,7 +254,7 @@ function wireActions() {
     saveNote.textContent = "Rendering full-resolution photo…";
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    const fullSource = fitCanvas(state.bitmap, EXPORT_MAX_DIM);
+    const fullSource = fitCanvasToPixelBudget(state.bitmap, EXPORT_MAX_PIXELS);
     const outputCanvas = document.createElement("canvas");
     render(fullSource, outputCanvas, currentSettings());
 

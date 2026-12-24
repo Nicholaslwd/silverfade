@@ -59,16 +59,41 @@ only touch `presets.js` (data) or `effects.js`/`pixelPass.js` (math) — not
   original per pixel, including for monochrome profiles — so "Hard
   Monochrome" at partial strength intentionally lets some original color
   bleed back through. That's expected, not a bug.
-- **Live preview renders at a capped resolution** (1400px longest edge) for
-  performance; **Save re-runs the full pipeline at up to 4096px** from the
-  original decoded bitmap. The two paths share the exact same `pipeline.js`
-  `render()` function so preview and export always match.
-- **Two preview canvases, not one**: a 640px "draft" used while a slider is
-  actively being dragged (`input` events) and the 1400px "full" one used on
-  release (`change`) or for discrete actions (profile clicks, Reset). The
-  full pipeline costs ~35ms at draft size vs. ~170ms at full size with every
-  effect maxed — too slow to run on every drag frame, so dragging uses the
-  cheap canvas and only pays the expensive one once, on release.
+- **Resolution budgets are in total pixel count, not longest-edge**
+  (`fitCanvasToPixelBudget` in `app.js`) — bounds actual processing cost
+  consistently regardless of aspect ratio. Draft ~0.48MP (dragging), full/
+  settled ~2MP (release + discrete actions), export ~16MP (Save). The two
+  live-editing paths share the exact same `pipeline.js` `render()` function
+  as Save so preview and export always match, just at different sizes.
+- **Export caps at 16MP, not the photo's true original resolution** — a
+  deliberate safety margin, not a quality cap. iOS Safari has historically
+  hard-capped canvases at 4096×4096 (~16.78M px total) regardless of aspect
+  ratio, *silently* producing a blank result (not an error) if exceeded;
+  iOS 18 raised that to 8192×8192 (~67M px) but this app can't reliably
+  detect which the visitor is on. 16MP is under the old universal limit and
+  equals "original resolution" for any standard (non-ProRAW) 12MP iPhone
+  photo — verified: a 12MP test photo saves untouched at 4000×3000; a 48MP
+  one saves scaled proportionally to exactly 16.0MP (4619×3464).
+- **Pixel work and GPU-accelerated drawing use separate canvases** —
+  `pipeline.js` does all `getImageData`/`putImageData` work (color pass,
+  chromatic aberration) on a dedicated, reused canvas created with
+  `{ willReadFrequently: true }` (a CPU-resident buffer), while the
+  glow/light-leaks/age-vignette gradient and `drawImage` effects stay on the
+  normal GPU-accelerated `destCanvas`. This was the actual fix for sluggish
+  slider-dragging on real phones — researched and confirmed: reading pixels
+  back from a GPU-backed canvas forces an expensive GPU→CPU sync on *every
+  call*, regardless of how small the canvas is, so shrinking resolution
+  alone (draft/full were already well under 1-2MP before this fix) doesn't
+  touch this cost. Don't merge the two canvases/contexts back into one —
+  `willReadFrequently` disables GPU acceleration for the *whole* context it's
+  set on, so putting the gradient effects on the same context would trade
+  this slowdown for a different one.
+- **A 3D color LUT and OffscreenCanvas+Worker were researched and
+  deliberately not implemented** — see `notes/spec.md` "Resolution
+  handling" for why (cache-locality risk for the LUT given how cheap our
+  per-pixel math already is; complexity/QA cost for the worker). Don't add
+  either without new evidence the above fix isn't enough, profiled on real
+  hardware.
 - **File input must stay in the layout** (`.visually-hidden` CSS, not the
   `hidden` attribute) and must not have a `capture` attribute — both are
   real WebKit/iOS gotchas that broke picking an existing photo from the
