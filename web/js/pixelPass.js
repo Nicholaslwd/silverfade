@@ -12,7 +12,9 @@
 //   3. split tone (shadow/highlight color cast, per profile)
 //   4. saturation (uniform + hue-selective, per profile)
 //   5. strength blend back toward the untouched original
-//   6. age fade (lifted blacks, pulled highlights, warm cast)
+//   6. age fade: uniform baseline (paper yellowing + contrast/saturation
+//      loss) always applied, plus a decade-scaled cyan-fades-first
+//      red-up/green-blue-down asymmetry on top - see ERAS in presets.js
 //   7. grain (luminance-weighted monochrome noise)
 
 import { compileProfile, applySaturationByHue, clampByte } from "./colorMath.js";
@@ -32,7 +34,7 @@ function highlightWeight(lum01, edge) {
   return w < 0 ? 0 : w > 1 ? 1 : w;
 }
 
-export function applyColorPass(imageData, { profile, strength, grainAmount, grainStyle, ageAmount }) {
+export function applyColorPass(imageData, { profile, strength, grainAmount, grainStyle, ageAmount, dyeShiftStrength = 0 }) {
   const { data } = imageData;
   const { lut, hueLUT } = compileProfile(profile);
   const strengthF = strength / 100;
@@ -84,17 +86,33 @@ export function applyColorPass(imageData, { profile, strength, grainAmount, grai
     b = b0 + (b - b0) * strengthF;
 
     if (ageF > 0) {
+      // Baseline: the SAME lift/pulldown formula applied to all three
+      // channels identically (genuine uniform fade, not hue-selective),
+      // plus a small flat warm nudge (same absolute amount added to every
+      // pixel, not proportional to that pixel's own color) modeling
+      // paper-base yellowing. This part always applies - every decade's
+      // prints lose contrast/saturation and yellow somewhat, regardless of
+      // how much dye-specific color-shift also happened (see below).
       const lift = 26 * ageF;
-      r += lift * (1 - r / 255);
-      g += lift * (1 - g / 255) * 0.95;
-      b += lift * (1 - b / 255) * 0.85;
       const pulldown = 10 * ageF;
-      r -= pulldown * (r / 255);
-      g -= pulldown * (g / 255);
-      b -= pulldown * 0.6 * (b / 255);
-      r += 6 * ageF;
-      g += 2 * ageF;
-      b -= 6 * ageF;
+      r += lift * (1 - r / 255) - pulldown * (r / 255);
+      g += lift * (1 - g / 255) - pulldown * (g / 255);
+      b += lift * (1 - b / 255) - pulldown * (b / 255);
+      r += 5 * ageF;
+      b -= 5 * ageF;
+
+      // Layered on top: chromogenic prints lose cyan dye fastest, so a
+      // faded print also drifts red/magenta while green/blue fidelity
+      // recedes - content-proportional (stronger wherever that channel is
+      // already strong), unlike the content-independent baseline above.
+      // How much of this applies is decade-dependent (dyeShiftStrength,
+      // 0-1, set by era) - see the ERAS comment in presets.js for why.
+      const dye = ageF * dyeShiftStrength;
+      if (dye > 0) {
+        r += 24 * dye * (1 - r / 255);
+        g -= 18 * dye * (g / 255);
+        b -= 12 * dye * (b / 255);
+      }
     }
 
     if (grainF > 0) {

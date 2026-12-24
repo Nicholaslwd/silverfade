@@ -25,7 +25,8 @@ export function render(sourceCanvas, destCanvas, settings) {
     strength: settings.strength,
     grainAmount: settings.grain,
     grainStyle: settings.grainStyle,
-    ageAmount: settings.age
+    ageAmount: settings.age,
+    dyeShiftStrength: settings.dyeShiftStrength
   });
   ctx.putImageData(imageData, 0, 0);
 

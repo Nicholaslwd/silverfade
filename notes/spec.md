@@ -102,43 +102,116 @@ reproductions — treat the look, not the numbers, as the spec.
 
 - **Profile** (pick one of the four, grouped by brand) — the color science.
 - **Era** (70s / 80s / 90s / 2000s) — an orthogonal shortcut, independent of
-  Profile. Picking one sets all six sliders below at once to a combination
-  evocative of that decade's typical camera: the three film decades reuse
-  the organic grain (below); the 2000s era switches to a "digital" grain
-  character (independent per-channel noise, evoking early CCD-sensor noise,
-  which reads as faintly colored rather than organic) and leans harder on
-  chromatic aberration (cheap-lens fringing) while dialing vignette/age back
-  (digicams are newer, don't need as much "aged" fading). Manually moving
-  any slider afterward deselects the era highlight, since the combination no
-  longer matches a preset exactly — see `ERAS` in `presets.js`.
+  Profile, that sets all six sliders below to a decade-flavored combination.
+  Era is **not** "what film stock/camera was used" (that's Profile's job) —
+  it's a model of how a *physical print* from that decade has chemically
+  aged by now. See "Era: physical dye-fade model" below. Manually moving any
+  slider afterward deselects the era highlight, since the combination no
+  longer matches a preset exactly, but the `dyeShiftStrength`/`grainStyle`
+  it set stay in effect until a different era is chosen or Reset is pressed
+  — see `ERAS` in `presets.js`.
 - **Strength** (0–100, default 70) — blends the fully-graded pixel back
   toward the untouched original. Applies uniformly, including to monochrome
   profiles (so a partial-strength Hard Mono intentionally lets some
   original color show through — a "faded" effect, not a bug).
-- **Grain** (0–100) — noise, luminance-weighted-monochrome ("film" style,
-  peaks in midtones) or per-channel ("digital" style, set by Era — see
-  above).
-- **Glow** (0–100) — cheap bloom: downscale the frame ~16x (free blur),
-  screen-blend it back over the full-res image.
-- **Chromatic Aberration** (0–100) — radial per-channel pixel shift (red
-  shifted outward, blue shifted inward), magnitude proportional to distance
-  from center. Implemented as a single constant scale factor on each pixel's
-  offset-from-center vector rather than a per-pixel `sqrt`/divide (the two
-  are mathematically equivalent — see the comment in `effects.js`), which
-  matters for interactive performance since this runs on every drag frame.
-- **Light Leaks** (0–100) — two fixed warm radial gradients (opposite
-  corners), screen-blended.
-- **Age** (0–100) — three parts: a warm fade/lift curve (done in the pixel
-  pass, cheap), a radial vignette (multiply-blended), and sparse
-  deterministically-seeded dust specks (seeded by image dimensions so they
-  don't flicker between re-renders of the same photo). An earlier version
-  also drew full-height scratch lines here; removed - at any real strength
-  they read as a rendering bug rather than a deliberate texture.
+- **Grain** (0–100, default 0) — noise, luminance-weighted-monochrome
+  ("film" style, peaks in midtones) or per-channel ("digital" style, set by
+  Era — see above).
+- **Glow** (0–100, default 0) — cheap bloom: downscale the frame ~16x (free
+  blur), screen-blend it back over the full-res image.
+- **Chromatic Aberration** (0–100, default 0) — radial per-channel pixel
+  shift (red shifted outward, blue shifted inward), magnitude proportional
+  to distance from center. Implemented as a single constant scale factor on
+  each pixel's offset-from-center vector rather than a per-pixel
+  `sqrt`/divide (the two are mathematically equivalent — see the comment in
+  `effects.js`), which matters for interactive performance since this runs
+  on every drag frame.
+- **Light Leaks** (0–100, default 0) — two fixed warm radial gradients
+  (opposite corners), screen-blended.
+- **Age** (0–100, **default 100**) — on by default; reduce it if you don't
+  want it. Three parts: a fade color-shift (done in the pixel pass, cheap —
+  see "Era: physical dye-fade model"), a radial vignette (multiply-blended),
+  and sparse deterministically-seeded dust specks (seeded by image
+  dimensions so they don't flicker between re-renders of the same photo). An
+  earlier version also drew full-height scratch lines here; removed - at any
+  real strength they read as a rendering bug rather than a deliberate
+  texture.
 
 All six sliders re-render on every `input` event, coalesced through a single
 `requestAnimationFrame` so rapid dragging doesn't queue up redundant work.
 See "Resolution handling" below for how dragging stays smooth despite the
 per-frame cost of the full pipeline.
+
+**Reset** restores the *entire* edit state, not just the sliders: Profile
+back to `PROFILES[0]` (Provina), era/`dyeShiftStrength`/`grainStyle` cleared
+back to defaults, and all six sliders to `DEFAULT_SLIDERS` in `app.js`. An
+earlier version only reset the sliders and left whatever Profile was active,
+so the image still looked edited after "reset" - if Reset ever again stops
+producing `PROFILES[0]` + default sliders, that's this regression back.
+
+## Era: physical dye-fade model
+
+Chromogenic color prints are three stacked dye layers (cyan, magenta,
+yellow). Cyan is typically the least stable and fades first, which is why
+real aged color photos characteristically drift toward red/magenta while
+losing blue/green fidelity, rather than fading evenly - the asymmetry is the
+point, not a side effect. Crucially, this asymmetric drift and a separate
+*uniform* fade (contrast/saturation loss + flat paper-base yellowing, which
+happens to every print regardless) aren't alternatives - real prints get
+both, just in different proportions depending on dye generation. So
+`pixelPass.js`'s age block always applies the uniform baseline when Age > 0,
+then layers the asymmetric drift on top scaled by `dyeShiftStrength` (0-1,
+part of `currentSettings()`, set per-era, default 0 when no era is chosen):
+
+- **Baseline (always applied)**: the *same* lift/pulldown formula applied
+  identically to R, G, and B (true uniform fade - no channel gets special
+  treatment because of its own color), plus a small **flat** warm nudge
+  (same fixed amount added to every pixel regardless of that pixel's own
+  color, modeling paper-base yellowing).
+- **Dye-shift (scaled by `dyeShiftStrength × Age`)**: red is lifted
+  **proportional to how much red is already there**, while green and blue
+  are each pulled down proportional to their own value - content-dependent,
+  unlike the baseline above.
+
+`dyeShiftStrength` by era, corrected after researching actual photochemistry
+(see sources below) and checking against real reference photos from the
+70s, 80s, and early 2000s:
+
+| Era | `dyeShiftStrength` | Why |
+|---|---|---|
+| 70s | **1.0** | Kodak/Fuji consumer papers of this era (e.g. Ektacolor 37 RC/74 RC) had genuinely poor cyan dye stability even in dark storage - this is *the* well-documented "why do all my 70s photos look pink/orange" decade. |
+| 80s | **0.5** | Straddles Kodak's 1982-83 reformulation (Kodacolor HR / Ektacolor Plus, ~50x better cyan stability in testing) - the decade as a whole is transitional, noticeably milder than the 70s. A real 80s reference print checked against this showed warm, slightly soft/hazy color but still-saturated teals/blues, not a pink wash - consistent with "moderate," not maximal. |
+| 90s | **0.2** | Post-reformulation papers were well-balanced across all three dyes; what fading exists is mostly the uniform baseline, with only a faint residual cyan-weak-link asymmetry. |
+| 2000s | **0** | Negligible - Fuji Crystal Archive/equivalent Kodak papers (~60yr dark-storage claims) were standard, and consumer printing was increasingly digital. A real early-2000s reference print (Konica paper stock) checked against this showed only mild softness/warmth, no red/magenta cast - matching `dyeShiftStrength: 0`, i.e. baseline-only fade. |
+
+**This is a correction, not the original design**: an earlier version had
+70s as the "even" (no dye-shift) decade and 80s as the strong dye-shift
+decade - backwards. Real photochemistry says the 70s (pre-reformulation) is
+the most dramatic red-shift decade, and the 80s is transitional/moderate.
+Sources: Wilhelm Imaging Research's *The Permanence and Care of Color
+Photographs* (accelerated-aging data on Ektacolor 37 RC vs. 74 RC cyan
+fade rates), [FilmCare.org - Dye Fade](https://filmcare.org/vd_dyefade.php),
+[Print permanence - Wikipedia](https://en.wikipedia.org/wiki/Print_permanence),
+[Kodacolor - Wikipedia](https://en.wikipedia.org/wiki/Kodacolor_(still_photography)),
+[Early Kodacolor Print Deterioration](https://www.photomemorabilia.co.uk/Colour_Darkroom/Kodacolor_Print_Deterioration.html).
+
+The 2000s era's "different kind of color" beyond its near-zero
+`dyeShiftStrength` comes from `grainStyle: "digital"` (CCD-era sensor noise)
+and a heavier Chromatic Aberration default (cheap digicam lens fringing) -
+this deliberately models the "digicam capture" aesthetic specifically, not
+a claim that every 2000s photo was digital (plenty were still film+print,
+which the near-zero dye-shift + nonzero baseline fade already covers).
+Vignette and dust (the spatial half of Age, in `effects.js`) aren't gated by
+`dyeShiftStrength` and still apply if Age is turned up on any era, since
+those represent lens/scan artifacts rather than print dye.
+
+An even earlier version of Era modeled "what a 70s/80s/90s camera's film
+stock looked like" via slider-preset bundles alone, with no dedicated fade
+model at all. That conflated two things the color science already separates
+elsewhere (Profile = camera rendering, Age = print aging) and didn't
+distinguish decades in a way grounded in anything beyond vibes. The
+dye-fade model replaces that reasoning, not just the numbers - don't
+re-introduce a "what film stock" framing for Era.
 
 ## Upload
 

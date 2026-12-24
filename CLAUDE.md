@@ -74,9 +74,30 @@ only touch `presets.js` (data) or `effects.js`/`pixelPass.js` (math) — not
   real WebKit/iOS gotchas that broke picking an existing photo from the
   library. See `notes/spec.md` "Upload" before touching the upload markup.
 - **Eras** (`ERAS` in `presets.js`) are a second, independent axis from
-  Profile — just a one-click way to set all six sliders to a decade-flavored
-  combination (plus a grain "style" flag: film vs. digital/CCD-ish noise).
-  Not a new kind of color transform.
+  Profile — a one-click way to set all six sliders to a decade-flavored
+  combination, plus two parameters: `grainStyle` (film vs. digital/CCD-ish
+  noise) and `dyeShiftStrength` (see below). Profile is still the camera/
+  film color science; Era is specifically about how a physical print has
+  aged since.
+- **`dyeShiftStrength` (0-1) models real dye chemistry, not vibes**:
+  chromogenic prints lose cyan dye fastest, so real faded photos drift red/
+  magenta while blue/green recede - a *content-proportional* asymmetry
+  layered on top of a uniform baseline fade (contrast/saturation loss + flat
+  paper-yellowing) that always applies when Age > 0. Verified against actual
+  photochemistry research and real reference photos, not assumed: **70s =
+  1.0 (strongest - pre-1982/83 Kodak/Fuji cyan instability), 80s = 0.5
+  (moderate/transitional), 90s = 0.2 (mild), 2000s = 0 (negligible)**. An
+  earlier version had this backwards (70s="even"/no shift, 80s=strongest) -
+  real photochemistry says the opposite. See `notes/spec.md` "Era: physical
+  dye-fade model" for the sources and reasoning. Don't collapse the baseline
+  and dye-shift into one blended formula; they're separate real mechanisms.
+- **Reset must restore the whole state, not just sliders** — including
+  Profile back to `PROFILES[0]`. It regressed to sliders-only once already
+  (image still looked edited after "reset" because the active Profile never
+  changed); see `notes/spec.md` "Controls" for the exact contract.
+- **Age defaults to 100, not 0** — it's meant to be on by default and
+  reduced if unwanted, not opted into. Don't revert this default "to be
+  safe"; it was a deliberate product decision.
 
 ## Adding a profile or effect
 

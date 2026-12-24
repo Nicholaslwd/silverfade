@@ -96,16 +96,36 @@ General shapes:
 
 ## Adding or tuning an Era
 
-Eras (`ERAS` in `web/js/presets.js`) are pure data — not a new color
-transform, just a named bundle of the six slider values plus a `grainStyle`
-("film" or "digital", read by `pixelPass.js`'s grain branch). They're
-orthogonal to Profile: picking an era doesn't touch `state.profileId`, and
-picking a profile doesn't touch slider values. To add one, add an entry to
-`ERAS` (same shape as the existing four) — `app.js`'s `buildEraPickers()`
-renders the button automatically. No other file needs to change unless the
-decade calls for a grain character beyond film/digital, in which case extend
-the branch in `pixelPass.js`'s grain block rather than adding a third
-top-level code path per era.
+Eras (`ERAS` in `web/js/presets.js`) model how a *physical print* from that
+decade has chemically aged by now — not what camera/film stock was popular
+then (that's Profile's job). Each era is a named bundle of: the six slider
+starting values, a `grainStyle` ("film" or "digital"), and a
+`dyeShiftStrength` (0-1 — see the big comment above `ERAS` in `presets.js`
+for the dye-chemistry reasoning and sources, and `pixelPass.js`'s age block
+for the math). Eras are orthogonal to Profile: picking an era doesn't touch
+`state.profileId`, and picking a profile doesn't touch slider values or
+`dyeShiftStrength`/`grainStyle`.
+
+`pixelPass.js`'s age block always applies a uniform baseline fade when
+Age > 0 (contrast/saturation loss + flat paper-yellowing, same for every
+pixel regardless of its own color), then layers a content-proportional
+red-up/green-blue-down shift on top, scaled by `ageF * dyeShiftStrength`.
+These are two distinct real mechanisms, not two alternative "styles" — every
+era gets the baseline; `dyeShiftStrength` only controls how much of the
+asymmetric part additionally applies. **Don't revert to mutually-exclusive
+fade "modes"** (an earlier version had `"even"`/`"dyeShift"`/`"none"` as
+exclusive branches, which couldn't represent "mostly uniform with a little
+asymmetry" - exactly what the 90s needed, and what real prints do).
+
+The current values (70s=1.0, 80s=0.5, 90s=0.2, 2000s=0) were corrected after
+researching actual film/print dye-stability history and checking against
+real reference photos spanning those decades - don't change them back
+toward "70s=mild/even, 80s=strongest" without re-deriving from sources;
+that was the original (wrong) assumption. See `notes/spec.md` for the
+citations.
+
+To add an era, add an entry to `ERAS` (same shape as the existing four) —
+`app.js`'s `buildEraPickers()` renders the button automatically.
 
 ## Adding or tuning an effect
 

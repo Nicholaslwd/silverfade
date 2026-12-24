@@ -22,12 +22,15 @@ const resetBtn = document.getElementById("resetBtn");
 const newPhotoBtn = document.getElementById("newPhotoBtn");
 const saveNote = document.getElementById("saveNote");
 
+const DEFAULT_SLIDERS = { strength: 70, grain: 0, glow: 0, chromaticAberration: 0, lightLeaks: 0, age: 100 };
+
 const state = {
   bitmap: null,
   sourceDraft: null,
   sourceFull: null,
   profileId: PROFILES[0].id,
   grainStyle: "film",
+  dyeShiftStrength: 0,
   eraId: null
 };
 
@@ -54,6 +57,7 @@ function currentSettings() {
   return {
     profile: getProfile(state.profileId),
     grainStyle: state.grainStyle,
+    dyeShiftStrength: state.dyeShiftStrength,
     strength: Number(document.getElementById("strength").value),
     grain: Number(document.getElementById("grain").value),
     glow: Number(document.getElementById("glow").value),
@@ -151,6 +155,7 @@ function selectEra(id) {
   if (!era) return;
   state.eraId = id;
   state.grainStyle = era.grainStyle;
+  state.dyeShiftStrength = era.dyeShiftStrength;
   for (const sliderId of SLIDER_IDS) {
     document.getElementById(sliderId).value = String(era.sliders[sliderId]);
   }
@@ -264,15 +269,14 @@ function wireActions() {
   });
 
   resetBtn.addEventListener("click", () => {
-    document.getElementById("strength").value = "70";
     for (const id of SLIDER_IDS) {
-      if (id === "strength") continue;
-      document.getElementById(id).value = "0";
+      document.getElementById(id).value = String(DEFAULT_SLIDERS[id]);
     }
     state.grainStyle = "film";
+    state.dyeShiftStrength = 0;
     clearEraSelection();
     syncSliderOutputs();
-    scheduleRender(true);
+    selectProfile(PROFILES[0].id); // also schedules a full-res render
   });
 
   newPhotoBtn.addEventListener("click", () => {
