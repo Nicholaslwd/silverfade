@@ -219,6 +219,19 @@ input[type="range"]::-moz-range-thumb {
   border: none;
 }
 
+.era-ticks {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  margin-top: -0.35rem;
+  font-size: 0.72rem;
+  color: var(--text-dim);
+}
+.era-ticks span.active {
+  color: var(--accent);
+  font-weight: 700;
+}
+
 /* Actions */
 .actions {
   margin-top: 1.5rem;

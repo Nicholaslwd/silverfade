@@ -48,10 +48,6 @@
         <h2 class="brand-label">Ficoh</h2>
         <div class="profile-row" data-brand="ficoh"></div>
       </div>
-      <div class="profile-group">
-        <h2 class="brand-label">Era</h2>
-        <div class="profile-row" data-era-row></div>
-      </div>
     </div>
 
     <div class="controls">
@@ -81,9 +77,10 @@
         <output for="lightLeaks" id="lightLeaksVal">0</output>
       </div>
       <div class="control">
-        <label for="age">Age</label>
-        <input type="range" id="age" min="0" max="100" value="100">
-        <output for="age" id="ageVal">100</output>
+        <label for="era">Era</label>
+        <output for="era" id="eraVal"></output>
+        <input type="range" id="era" min="0" max="3" step="1" value="0" aria-label="Era">
+        <div class="era-ticks" id="eraTicks" aria-hidden="true"></div>
       </div>
     </div>
 

@@ -26,7 +26,7 @@ web/
   index.html          structure + all controls
   css/styles.css       mobile-first dark theme
   js/
-    presets.js         profile + era DATA only (curves, split-tone, saturation, slider presets) — no logic
+    presets.js         profile + era DATA only (curves, split-tone, saturation, dyeShiftStrength) — no logic
     colorMath.js        generic color math: LUT builders, fast hue-sat scale, seeded RNG
     pixelPass.js        the one per-pixel pass: normalize → profile → strength → age-fade → grain
     effects.js           spatial/canvas-level effects: chromatic aberration, glow, light leaks, age vignette+dust
@@ -65,39 +65,47 @@ only touch `presets.js` (data) or `effects.js`/`pixelPass.js` (math) — not
   `render()` function so preview and export always match.
 - **Two preview canvases, not one**: a 640px "draft" used while a slider is
   actively being dragged (`input` events) and the 1400px "full" one used on
-  release (`change`) or for discrete actions (profile/era clicks). The full
-  pipeline costs ~35ms at draft size vs. ~170ms at full size with every
+  release (`change`) or for discrete actions (profile clicks, Reset). The
+  full pipeline costs ~35ms at draft size vs. ~170ms at full size with every
   effect maxed — too slow to run on every drag frame, so dragging uses the
   cheap canvas and only pays the expensive one once, on release.
 - **File input must stay in the layout** (`.visually-hidden` CSS, not the
   `hidden` attribute) and must not have a `capture` attribute — both are
   real WebKit/iOS gotchas that broke picking an existing photo from the
   library. See `notes/spec.md` "Upload" before touching the upload markup.
-- **Eras** (`ERAS` in `presets.js`) are a second, independent axis from
-  Profile — a one-click way to set all six sliders to a decade-flavored
-  combination, plus two parameters: `grainStyle` (film vs. digital/CCD-ish
-  noise) and `dyeShiftStrength` (see below). Profile is still the camera/
-  film color science; Era is specifically about how a physical print has
-  aged since.
+- **Era is a discrete 4-stop slider, not buttons, and there's no plain
+  "Age" slider anymore.** `ERAS` in `presets.js` has 4 entries (`'70s`
+  index 0 through `00s` index 3); moving the slider picks an index and sets
+  exactly three things from that era: `dyeShiftStrength`, `grainStyle`, and
+  a fixed fade-intensity (`age`, read by `pixelPass.js` the same as the old
+  Age slider value). It deliberately does **not** touch
+  Strength/Grain/Glow/Chromatic Aberration/Light Leaks - those are
+  independent sliders. An earlier version had Era as 4 buttons that bundled
+  *all six* sliders per decade; that fought with wanting to dial in your
+  own look while still picking "how faded," so it's gone - don't bring back
+  button-based Era presets that touch every slider.
 - **`dyeShiftStrength` (0-1) models real dye chemistry, not vibes**:
   chromogenic prints lose cyan dye fastest, so real faded photos drift red/
   magenta while blue/green recede - a *content-proportional* asymmetry
   layered on top of a uniform baseline fade (contrast/saturation loss + flat
-  paper-yellowing) that always applies when Age > 0. Verified against actual
-  photochemistry research and real reference photos, not assumed: **70s =
-  1.0 (strongest - pre-1982/83 Kodak/Fuji cyan instability), 80s = 0.5
-  (moderate/transitional), 90s = 0.2 (mild), 2000s = 0 (negligible)**. An
-  earlier version had this backwards (70s="even"/no shift, 80s=strongest) -
-  real photochemistry says the opposite. See `notes/spec.md` "Era: physical
-  dye-fade model" for the sources and reasoning. Don't collapse the baseline
-  and dye-shift into one blended formula; they're separate real mechanisms.
+  paper-yellowing) that always applies when the era's fade amount is > 0.
+  Verified against actual photochemistry research and real reference
+  photos, not assumed: **70s = 1.0 (strongest - pre-1982/83 Kodak/Fuji cyan
+  instability), 80s = 0.5 (moderate/transitional), 90s = 0.2 (mild), 2000s
+  = 0 (negligible)**. An earlier version had this backwards (70s="even"/no
+  shift, 80s=strongest) - real photochemistry says the opposite. See
+  `notes/spec.md` "Era: physical dye-fade model" for the sources and
+  reasoning. Don't collapse the baseline and dye-shift into one blended
+  formula; they're separate real mechanisms.
 - **Reset must restore the whole state, not just sliders** — including
-  Profile back to `PROFILES[0]`. It regressed to sliders-only once already
-  (image still looked edited after "reset" because the active Profile never
-  changed); see `notes/spec.md` "Controls" for the exact contract.
-- **Age defaults to 100, not 0** — it's meant to be on by default and
-  reduced if unwanted, not opted into. Don't revert this default "to be
-  safe"; it was a deliberate product decision.
+  Profile back to `PROFILES[0]` and Era back to index 0. It regressed to
+  sliders-only once already (image still looked edited after "reset"
+  because the active Profile never changed); see `notes/spec.md` "Controls"
+  for the exact contract.
+- **Era defaults to index 0 (`'70s`, the strongest fade), not "off"** —
+  continuing the same "on by default, dial back if unwanted" philosophy the
+  old Age-defaults-to-100 decision had. There's no slider position that
+  disables the fade entirely; picking a decade is the only choice available.
 
 ## Adding a profile or effect
 

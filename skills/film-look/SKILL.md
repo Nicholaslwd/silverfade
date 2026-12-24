@@ -1,6 +1,6 @@
 ---
 name: film-look
-description: Use when adding, tuning, or debugging a film/lens look (Silver Film or Ficoh profile), a decade Era preset (70s/80s/90s/2000s), or a creative effect (grain, glow, chromatic aberration, light leaks, age) in the Silverfade app. Covers the data shape for profiles and eras, where each effect lives, and the reasoning behind the color pipeline so changes stay consistent with the rest of the app.
+description: Use when adding, tuning, or debugging a film/lens look (Silver Film or Ficoh profile), the decade Era slider (70s/80s/90s/00s), or a creative effect (grain, glow, chromatic aberration, light leaks) in the Silverfade app. Covers the data shape for profiles and eras, where each effect lives, and the reasoning behind the color pipeline so changes stay consistent with the rest of the app.
 ---
 
 # Film look & effect authoring for Silverfade
@@ -18,10 +18,10 @@ makes it behave like a real camera LUT. All profile data lives in
 `web/js/colorMath.js`. Keep it that way — don't add spatial logic to a
 profile.
 
-An **effect** (grain, glow, chromatic aberration, light leaks, age's
-vignette/dust) is the opposite: it's inherently spatial (position, blur,
-neighbors) and lives in `web/js/effects.js`, applied after the color pass
-by `web/js/pipeline.js`.
+An **effect** (grain, glow, chromatic aberration, light leaks, the Era
+fade's vignette/dust) is the opposite: it's inherently spatial (position,
+blur, neighbors) and lives in `web/js/effects.js`, applied after the color
+pass by `web/js/pipeline.js`.
 
 Every profile and effect is driven by the **iPhone-input assumption**: the
 photo already has Apple's own contrast/saturation baked in, so a fixed
@@ -96,36 +96,62 @@ General shapes:
 
 ## Adding or tuning an Era
 
-Eras (`ERAS` in `web/js/presets.js`) model how a *physical print* from that
-decade has chemically aged by now — not what camera/film stock was popular
-then (that's Profile's job). Each era is a named bundle of: the six slider
-starting values, a `grainStyle` ("film" or "digital"), and a
-`dyeShiftStrength` (0-1 — see the big comment above `ERAS` in `presets.js`
-for the dye-chemistry reasoning and sources, and `pixelPass.js`'s age block
-for the math). Eras are orthogonal to Profile: picking an era doesn't touch
-`state.profileId`, and picking a profile doesn't touch slider values or
-`dyeShiftStrength`/`grainStyle`.
+Era is a single discrete slider in the UI (`#era`, min 0 / max 3 / step 1 -
+not buttons, and there's no separate "Age" slider anymore; Era replaced
+it). Each of the 4 stops is one entry in the `ERAS` array in
+`web/js/presets.js`, modeling how a *physical print* from that decade has
+chemically aged by now — not what camera/film stock was popular then
+(that's Profile's job). An era entry is just:
 
-`pixelPass.js`'s age block always applies a uniform baseline fade when
-Age > 0 (contrast/saturation loss + flat paper-yellowing, same for every
-pixel regardless of its own color), then layers a content-proportional
-red-up/green-blue-down shift on top, scaled by `ageF * dyeShiftStrength`.
-These are two distinct real mechanisms, not two alternative "styles" — every
-era gets the baseline; `dyeShiftStrength` only controls how much of the
-asymmetric part additionally applies. **Don't revert to mutually-exclusive
-fade "modes"** (an earlier version had `"even"`/`"dyeShift"`/`"none"` as
-exclusive branches, which couldn't represent "mostly uniform with a little
-asymmetry" - exactly what the 90s needed, and what real prints do).
+```js
+{
+  id: "era-70s",
+  name: "'70s",            // shown in the output readout + tick label
+  tagline: "...",           // tick label's title/tooltip only
+  dyeShiftStrength: 1.0,    // 0-1, see below
+  grainStyle: "film",       // or "digital" - read by pixelPass.js's grain branch
+  age: 90                   // fixed fade-intensity this era applies (0-100, same scale the old Age slider used)
+}
+```
 
-The current values (70s=1.0, 80s=0.5, 90s=0.2, 2000s=0) were corrected after
-researching actual film/print dye-stability history and checking against
-real reference photos spanning those decades - don't change them back
-toward "70s=mild/even, 80s=strongest" without re-deriving from sources;
-that was the original (wrong) assumption. See `notes/spec.md` for the
-citations.
+Era and Profile are orthogonal: moving the Era slider doesn't touch
+`state.profileId`, and picking a Profile doesn't touch
+`state.eraId`/`dyeShiftStrength`/`grainStyle`. Era also does **not** touch
+Strength/Grain/Glow/Chromatic Aberration/Light Leaks - `app.js`'s
+`applyEraByIndex()` only ever sets `state.grainStyle`,
+`state.dyeShiftStrength`, and `state.eraId` (which `currentSettings()`
+reads `.age` from via `getEra()`). **Don't make Era set the other five
+sliders again** - an earlier version had Era as 4 buttons that bundled all
+six sliders per decade, which fought with wanting to dial in your own
+grain/glow/etc. while still picking "how faded." If you want a slider's
+value to vary by era, that's a sign it belongs in `ERAS` as a new named
+field (like `age` or `dyeShiftStrength`), read explicitly in
+`currentSettings()` - not a return to auto-setting the general sliders.
 
-To add an era, add an entry to `ERAS` (same shape as the existing four) —
-`app.js`'s `buildEraPickers()` renders the button automatically.
+`pixelPass.js`'s age block always applies a uniform baseline fade when the
+era's `age` is > 0 (contrast/saturation loss + flat paper-yellowing, same
+for every pixel regardless of its own color), then layers a content-
+proportional red-up/green-blue-down shift on top, scaled by
+`ageF * dyeShiftStrength`. These are two distinct real mechanisms, not two
+alternative "styles" — every era gets the baseline; `dyeShiftStrength` only
+controls how much of the asymmetric part additionally applies. **Don't
+revert to mutually-exclusive fade "modes"** (an even earlier version had
+`"even"`/`"dyeShift"`/`"none"` as exclusive branches, which couldn't
+represent "mostly uniform with a little asymmetry" - exactly what the 90s
+needed, and what real prints do).
+
+The current `dyeShiftStrength` values (70s=1.0, 80s=0.5, 90s=0.2, 2000s=0)
+were corrected after researching actual film/print dye-stability history
+and checking against real reference photos spanning those decades - don't
+change them back toward "70s=mild/even, 80s=strongest" without re-deriving
+from sources; that was the original (wrong) assumption. See `notes/spec.md`
+for the citations.
+
+To add an era (e.g. a 5th decade), add an entry to `ERAS` — `app.js`'s
+`buildEraTicks()` renders its tick label automatically, and the slider's
+`max` attribute in `index.html` needs to go from `3` to `4` (or
+`ERAS.length - 1`, if you'd rather compute it in `app.js` than hardcode it
+in markup - either is fine, just keep them in sync).
 
 ## Adding or tuning an effect
 

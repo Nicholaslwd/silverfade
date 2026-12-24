@@ -4,7 +4,8 @@ import { render } from "./pipeline.js";
 const DRAFT_MAX_DIM = 640; // used while actively dragging a slider - keeps drag smooth
 const PREVIEW_MAX_DIM = 1400; // used for the "settled" preview once a drag ends
 const EXPORT_MAX_DIM = 4096;
-const SLIDER_IDS = ["strength", "grain", "glow", "chromaticAberration", "lightLeaks", "age"];
+const SLIDER_IDS = ["strength", "grain", "glow", "chromaticAberration", "lightLeaks"];
+const DEFAULT_ERA_INDEX = 0; // '70s - strongest fade, "on by default" philosophy
 
 const uploadSection = document.getElementById("uploadSection");
 const editorSection = document.getElementById("editorSection");
@@ -22,16 +23,20 @@ const resetBtn = document.getElementById("resetBtn");
 const newPhotoBtn = document.getElementById("newPhotoBtn");
 const saveNote = document.getElementById("saveNote");
 
-const DEFAULT_SLIDERS = { strength: 70, grain: 0, glow: 0, chromaticAberration: 0, lightLeaks: 0, age: 100 };
+const eraSlider = document.getElementById("era");
+const eraVal = document.getElementById("eraVal");
+const eraTicks = document.getElementById("eraTicks");
+
+const DEFAULT_SLIDERS = { strength: 70, grain: 0, glow: 0, chromaticAberration: 0, lightLeaks: 0 };
 
 const state = {
   bitmap: null,
   sourceDraft: null,
   sourceFull: null,
   profileId: PROFILES[0].id,
-  grainStyle: "film",
-  dyeShiftStrength: 0,
-  eraId: null
+  eraId: ERAS[DEFAULT_ERA_INDEX].id,
+  grainStyle: ERAS[DEFAULT_ERA_INDEX].grainStyle,
+  dyeShiftStrength: ERAS[DEFAULT_ERA_INDEX].dyeShiftStrength
 };
 
 let rafId = null;
@@ -58,12 +63,12 @@ function currentSettings() {
     profile: getProfile(state.profileId),
     grainStyle: state.grainStyle,
     dyeShiftStrength: state.dyeShiftStrength,
+    age: getEra(state.eraId).age,
     strength: Number(document.getElementById("strength").value),
     grain: Number(document.getElementById("grain").value),
     glow: Number(document.getElementById("glow").value),
     chromaticAberration: Number(document.getElementById("chromaticAberration").value),
-    lightLeaks: Number(document.getElementById("lightLeaks").value),
-    age: Number(document.getElementById("age").value)
+    lightLeaks: Number(document.getElementById("lightLeaks").value)
   };
 }
 
@@ -136,41 +141,34 @@ function selectProfile(id) {
   scheduleRender(true);
 }
 
-function buildEraPickers() {
-  const row = document.querySelector('[data-era-row]');
-  if (!row) return;
+function buildEraTicks() {
   for (const era of ERAS) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "profile-btn";
-    btn.dataset.id = era.id;
-    btn.innerHTML = `<span class="profile-name">${era.name}</span><span class="profile-tagline">${era.tagline}</span>`;
-    btn.addEventListener("click", () => selectEra(era.id));
-    row.appendChild(btn);
+    const span = document.createElement("span");
+    span.textContent = era.name;
+    span.title = era.tagline;
+    eraTicks.appendChild(span);
   }
 }
 
-function selectEra(id) {
-  const era = getEra(id);
+function applyEraByIndex(index) {
+  const era = ERAS[index];
   if (!era) return;
-  state.eraId = id;
+  state.eraId = era.id;
   state.grainStyle = era.grainStyle;
   state.dyeShiftStrength = era.dyeShiftStrength;
-  for (const sliderId of SLIDER_IDS) {
-    document.getElementById(sliderId).value = String(era.sliders[sliderId]);
-  }
-  syncSliderOutputs();
-  document.querySelectorAll('[data-era-row] .profile-btn').forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.id === id);
+  eraVal.textContent = era.name;
+  eraTicks.querySelectorAll("span").forEach((tick, i) => {
+    tick.classList.toggle("active", i === index);
   });
-  scheduleRender(true);
 }
 
-function clearEraSelection() {
-  if (!state.eraId) return;
-  state.eraId = null;
-  document.querySelectorAll('[data-era-row] .profile-btn').forEach((btn) => {
-    btn.classList.remove("active");
+function wireEraSlider() {
+  eraSlider.addEventListener("input", () => {
+    applyEraByIndex(Number(eraSlider.value));
+    scheduleRender(false); // low-res while actively dragging, kept smooth
+  });
+  eraSlider.addEventListener("change", () => {
+    scheduleRender(true); // one sharp full-res render once the drag ends
   });
 }
 
@@ -212,7 +210,6 @@ function wireSliders() {
     const output = document.getElementById(`${id}Val`);
     input.addEventListener("input", () => {
       output.textContent = input.value;
-      clearEraSelection();
       scheduleRender(false); // low-res while actively dragging, kept smooth
     });
     input.addEventListener("change", () => {
@@ -272,9 +269,8 @@ function wireActions() {
     for (const id of SLIDER_IDS) {
       document.getElementById(id).value = String(DEFAULT_SLIDERS[id]);
     }
-    state.grainStyle = "film";
-    state.dyeShiftStrength = 0;
-    clearEraSelection();
+    eraSlider.value = String(DEFAULT_ERA_INDEX);
+    applyEraByIndex(DEFAULT_ERA_INDEX);
     syncSliderOutputs();
     selectProfile(PROFILES[0].id); // also schedules a full-res render
   });
@@ -293,9 +289,11 @@ function wireActions() {
 }
 
 buildProfilePickers();
-buildEraPickers();
+buildEraTicks();
+applyEraByIndex(DEFAULT_ERA_INDEX);
 syncSliderOutputs();
 wireSliders();
+wireEraSlider();
 wireUpload();
 wireCompareDrag();
 wireActions();

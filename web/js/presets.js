@@ -134,11 +134,14 @@ export function getProfile(id) {
 // to evoke early CCD-sensor noise instead: independent per-channel noise
 // that doesn't peak in the midtones the way film grain does.
 //
-// Picking an era sets all six sliders as a starting point; manually touching
-// any slider afterward deselects the era highlight (app.js
-// `clearEraSelection`) since the combo no longer matches a preset exactly,
-// but the dyeShiftStrength/grainStyle it set stay in effect until a
-// different era is chosen or Reset is pressed.
+// Era is a single discrete slider (4 stops, app.js `applyEraByIndex`) - not
+// buttons, and not a bundle of preset slider values. It replaces what used
+// to be a plain 0-100 "Age" slider: moving it picks which decade's fade
+// chemistry applies (dyeShiftStrength, grainStyle, and a fixed `age`
+// intensity), while Strength/Grain/Glow/Chromatic Aberration/Light Leaks
+// stay fully independent, continuously user-controlled sliders untouched by
+// Era. There is no "off" position - the app always applies some decade's
+// fade; the only choice is which one.
 export const ERAS = [
   {
     id: "era-70s",
@@ -146,7 +149,7 @@ export const ERAS = [
     tagline: "Strong dye-shift: reds deepen, blues & greens recede",
     dyeShiftStrength: 1.0,
     grainStyle: "film",
-    sliders: { strength: 90, grain: 50, glow: 25, chromaticAberration: 8, lightLeaks: 20, age: 90 }
+    age: 90
   },
   {
     id: "era-80s",
@@ -154,7 +157,7 @@ export const ERAS = [
     tagline: "Moderate dye-shift, warm and a little soft",
     dyeShiftStrength: 0.5,
     grainStyle: "film",
-    sliders: { strength: 85, grain: 35, glow: 15, chromaticAberration: 8, lightLeaks: 10, age: 70 }
+    age: 70
   },
   {
     id: "era-90s",
@@ -162,18 +165,18 @@ export const ERAS = [
     tagline: "Mostly even fade, faint dye-shift",
     dyeShiftStrength: 0.2,
     grainStyle: "film",
-    sliders: { strength: 80, grain: 30, glow: 15, chromaticAberration: 10, lightLeaks: 5, age: 45 }
+    age: 45
   },
   {
     id: "era-2000s",
-    name: "2000s",
+    name: "00s",
     tagline: "Digicam CCD noise, barely faded",
     dyeShiftStrength: 0,
     grainStyle: "digital",
-    sliders: { strength: 75, grain: 25, glow: 10, chromaticAberration: 20, lightLeaks: 0, age: 15 }
+    age: 15
   }
 ];
 
 export function getEra(id) {
-  return ERAS.find((e) => e.id === id) || null;
+  return ERAS.find((e) => e.id === id) || ERAS[0];
 }
