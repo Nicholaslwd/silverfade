@@ -1,25 +1,10 @@
 import { PROFILES, getProfile, ERAS, getEra } from "./presets.js";
-import { render } from "./pipeline.js";
+import { decodePhoto, fitCanvasToPixelBudget } from "./canvas.js";
+import { renderExport, renderPreview } from "./renderer.js";
 
-// Resolution budget is in total pixel count (megapixels), not longest-edge,
-// so it bounds actual per-pixel processing cost consistently regardless of
-// aspect ratio. At 1:1 zoom on a phone screen, a 2MP preview and a 12-48MP
-// original are visually indistinguishable - this is about keeping each
-// render cheap, not a visible quality cap. There's no smaller "draft" tier:
-// sliders only trigger a render on release (see wireSliders/wireEraSlider),
-// not continuously while dragging, so every render already only has to
-// happen once per gesture rather than many times per second.
-const PREVIEW_MAX_PIXELS = 2_000_000; // ~2MP
-// ~16MP - intentionally short of the photo's true original resolution on
-// modern 48MP phones. iOS Safari has historically hard-capped canvases at
-// 4096x4096 (~16.78M px total) regardless of aspect ratio; iOS 18 raised
-// that to 8192x8192 (~67M px), but this app can't reliably detect which the
-// visitor's phone is on, and a too-large canvas fails *silently* (blank
-// output) rather than throwing - so this stays under the older, universal
-// limit rather than gambling on iOS 18+. For a typical 12MP iPhone photo
-// (the default non-ProRAW capture size) this cap never actually engages -
-// "original resolution" and "16MP" are the same number.
-const EXPORT_MAX_PIXELS = 16_000_000;
+// Editing uses a small copy so each change shows quickly. Save renders again
+// from the original file at full size (see exportPhoto.js).
+const PREVIEW_MAX_PIXELS = 300_000; // ~0.3MP
 const SLIDER_IDS = ["strength", "softness", "glow", "chromaticAberration", "lightLeaks"];
 const DEFAULT_ERA_INDEX = 0; // '70s - strongest fade, "on by default" philosophy
 
@@ -46,25 +31,36 @@ const eraTicks = document.getElementById("eraTicks");
 const DEFAULT_SLIDERS = { strength: 70, softness: 0, glow: 0, chromaticAberration: 0, lightLeaks: 0 };
 
 const state = {
-  bitmap: null,
-  sourceFull: null,
+  file: null,
+  sourcePreview: null,
   profileId: PROFILES[0].id,
   eraId: ERAS[DEFAULT_ERA_INDEX].id,
   dyeShiftStrength: ERAS[DEFAULT_ERA_INDEX].dyeShiftStrength
 };
 
-let rafId = null;
-function scheduleRender() {
-  if (rafId !== null) return;
-  rafId = requestAnimationFrame(() => {
-    rafId = null;
-    doRender();
-  });
-}
-
-function doRender() {
-  if (!state.sourceFull) return;
-  render(state.sourceFull, afterCanvas, currentSettings());
+// One render at a time. Changes made meanwhile are merged into a single
+// follow-up render with the newest settings.
+let rendering = false;
+let renderAgain = false;
+async function updatePreview() {
+  renderAgain = true;
+  if (rendering) return;
+  rendering = true;
+  try {
+    while (renderAgain && state.sourcePreview) {
+      renderAgain = false;
+      const source = state.sourcePreview;
+      const image = await renderPreview(source, currentSettings());
+      if (source === state.sourcePreview) {
+        afterCanvas.width = image.width;
+        afterCanvas.height = image.height;
+        afterCanvas.getContext("2d").drawImage(image, 0, 0);
+      }
+      image.close?.();
+    }
+  } finally {
+    rendering = false;
+  }
 }
 
 function currentSettings() {
@@ -80,45 +76,33 @@ function currentSettings() {
   };
 }
 
-function fitCanvasToPixelBudget(source, maxPixels) {
-  const currentPixels = source.width * source.height;
-  const scale = Math.min(1, Math.sqrt(maxPixels / currentPixels));
-  const w = Math.max(1, Math.round(source.width * scale));
-  const h = Math.max(1, Math.round(source.height * scale));
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  c.getContext("2d").drawImage(source, 0, 0, w, h);
-  return c;
-}
-
 async function loadFile(file) {
   if (!file || !file.type.startsWith("image/")) return;
   uploadError.textContent = "";
 
   let bitmap;
   try {
-    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+    bitmap = await decodePhoto(file);
   } catch (err) {
     uploadError.textContent = "Couldn't open that photo - try a different one.";
     return;
   }
 
-  if (state.bitmap && typeof state.bitmap.close === "function") state.bitmap.close();
-  state.bitmap = bitmap;
-  state.sourceFull = fitCanvasToPixelBudget(bitmap, PREVIEW_MAX_PIXELS);
+  state.file = file;
+  state.sourcePreview = fitCanvasToPixelBudget(bitmap, PREVIEW_MAX_PIXELS);
+  bitmap.close();
 
-  const { width, height } = state.sourceFull;
+  const { width, height } = state.sourcePreview;
   beforeCanvas.width = width;
   beforeCanvas.height = height;
-  beforeCanvas.getContext("2d").drawImage(state.sourceFull, 0, 0);
+  beforeCanvas.getContext("2d").drawImage(state.sourcePreview, 0, 0);
   compareStage.style.aspectRatio = `${width} / ${height}`;
   setSplit(0.5);
 
   uploadSection.hidden = true;
   editorSection.hidden = false;
   saveNote.textContent = "";
-  scheduleRender();
+  updatePreview();
 }
 
 function buildProfilePickers() {
@@ -146,7 +130,7 @@ function selectProfile(id) {
   document.querySelectorAll(".profile-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.id === id);
   });
-  scheduleRender();
+  updatePreview();
 }
 
 function buildEraTicks() {
@@ -180,7 +164,7 @@ function wireEraSlider() {
     applyEraByIndex(Number(eraSlider.value));
   });
   eraSlider.addEventListener("change", () => {
-    scheduleRender();
+    updatePreview();
   });
 }
 
@@ -233,7 +217,7 @@ function wireSliders() {
       output.textContent = input.value;
     });
     input.addEventListener("change", () => {
-      scheduleRender();
+      updatePreview();
     });
   }
 }
@@ -253,36 +237,27 @@ function wireUpload() {
 
 function wireActions() {
   saveBtn.addEventListener("click", async () => {
-    if (!state.bitmap) return;
+    if (!state.file) return;
     saveBtn.disabled = true;
-    saveNote.textContent = "Rendering full-resolution photo…";
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    const fullSource = fitCanvasToPixelBudget(state.bitmap, EXPORT_MAX_PIXELS);
-    const outputCanvas = document.createElement("canvas");
-    render(fullSource, outputCanvas, currentSettings());
-
-    outputCanvas.toBlob(
-      (blob) => {
-        saveBtn.disabled = false;
-        if (!blob) {
-          saveNote.textContent = "Could not save photo - please try again.";
-          return;
-        }
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-        a.href = url;
-        a.download = `silverfade-${state.profileId}-${stamp}.jpg`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 2000);
-        saveNote.textContent = "Saved to your downloads.";
-      },
-      "image/jpeg",
-      0.92
-    );
+    saveNote.textContent = "Saving full-size photo…";
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const filename = `silverfade-${state.profileId}-${stamp}.jpg`;
+    try {
+      const url = URL.createObjectURL(await renderExport(state.file, currentSettings()));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      saveNote.textContent = "Saved to your downloads.";
+    } catch (err) {
+      console.error(err);
+      saveNote.textContent = "Could not save photo - please try again.";
+    } finally {
+      saveBtn.disabled = false;
+    }
   });
 
   resetBtn.addEventListener("click", () => {
@@ -296,9 +271,8 @@ function wireActions() {
   });
 
   newPhotoBtn.addEventListener("click", () => {
-    if (state.bitmap && typeof state.bitmap.close === "function") state.bitmap.close();
-    state.bitmap = null;
-    state.sourceFull = null;
+    state.file = null;
+    state.sourcePreview = null;
     fileInput.value = "";
     uploadError.textContent = "";
     editorSection.hidden = true;

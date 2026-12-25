@@ -2,7 +2,29 @@
 // a pixel's position in the frame, so it can't live in the single per-pixel
 // pass in pixelPass.js.
 
-import { clampInt, mulberry32, hashDims } from "./colorMath.js";
+import { createCanvas } from "./canvas.js";
+import { clampInt, mulberry32 } from "./colorMath.js";
+
+// Effect sizes are tuned in pixels at 2MP. Scaling them by this keeps the small
+// editing preview and the full-size save looking the same.
+function effectScale(width, height) {
+  return Math.sqrt((width * height) / 2_000_000);
+}
+
+function sampleChannel(data, width, height, x, y, channel) {
+  const cx = clampInt(x, 0, width - 1);
+  const cy = clampInt(y, 0, height - 1);
+  const x0 = Math.floor(cx);
+  const y0 = Math.floor(cy);
+  const fx = cx - x0;
+  const fy = cy - y0;
+  const i = (y0 * width + x0) * 4 + channel;
+  const right = x0 < width - 1 ? 4 : 0;
+  const down = y0 < height - 1 ? width * 4 : 0;
+  const top = data[i] + (data[i + right] - data[i]) * fx;
+  const bottom = data[i + down] + (data[i + down + right] - data[i + down]) * fx;
+  return top + (bottom - top) * fy;
+}
 
 export function applyChromaticAberration(ctx, width, height, amount) {
   if (amount <= 0) return;
@@ -12,31 +34,20 @@ export function applyChromaticAberration(ctx, width, height, amount) {
   const dData = dst.data;
   const cx = width / 2;
   const cy = height / 2;
-  const maxDist = Math.hypot(cx, cy) || 1;
-  // Displacement is radial and scales linearly with distance from center
-  // (0 at center, maxShift at the corner): shift = maxShift*(dist/maxDist),
-  // and the unit vector toward each pixel is (dx/dist, dy/dist), so the
-  // actual per-axis displacement (dx/dist)*shift simplifies to dx*k for a
-  // single constant k - no per-pixel sqrt/division needed.
-  const k = (6 * (amount / 100)) / maxDist;
+  // Shift grows linearly from 0 at the center to its maximum at the corners,
+  // so one constant covers every pixel without a per-pixel sqrt. Shifts are
+  // often under a pixel in the preview, hence the interpolated sampling.
+  const k = (6 * effectScale(width, height) * (amount / 100)) / (Math.hypot(cx, cy) || 1);
 
   for (let y = 0; y < height; y++) {
+    const sy = (y - cy) * k;
     for (let x = 0; x < width; x++) {
-      const dx = x - cx;
-      const dy = y - cy;
-      const rx = clampInt(Math.round(x + dx * k), 0, width - 1);
-      const ry = clampInt(Math.round(y + dy * k), 0, height - 1);
-      const bx = clampInt(Math.round(x - dx * k), 0, width - 1);
-      const by = clampInt(Math.round(y - dy * k), 0, height - 1);
-
-      const di = (y * width + x) * 4;
-      const ri = (ry * width + rx) * 4;
-      const bi = (by * width + bx) * 4;
-
-      dData[di] = sData[ri];
-      dData[di + 1] = sData[di + 1];
-      dData[di + 2] = sData[bi + 2];
-      dData[di + 3] = sData[di + 3];
+      const sx = (x - cx) * k;
+      const i = (y * width + x) * 4;
+      dData[i] = sampleChannel(sData, width, height, x + sx, y + sy, 0);
+      dData[i + 1] = sData[i + 1];
+      dData[i + 2] = sampleChannel(sData, width, height, x - sx, y - sy, 2);
+      dData[i + 3] = sData[i + 3];
     }
   }
   ctx.putImageData(dst, 0, 0);
@@ -45,11 +56,10 @@ export function applyChromaticAberration(ctx, width, height, amount) {
 export function applyGlow(ctx, width, height, amount) {
   if (amount <= 0) return;
   const strength = amount / 100;
-  const smallW = Math.max(1, Math.round(width / 16));
-  const smallH = Math.max(1, Math.round(height / 16));
-  const small = document.createElement("canvas");
-  small.width = smallW;
-  small.height = smallH;
+  const shrink = 16 * effectScale(width, height);
+  const smallW = Math.max(1, Math.round(width / shrink));
+  const smallH = Math.max(1, Math.round(height / shrink));
+  const small = createCanvas(smallW, smallH);
   const sctx = small.getContext("2d");
   sctx.drawImage(ctx.canvas, 0, 0, smallW, smallH);
   // 1.3x brightness by adding 30% of itself; Safari ignores ctx.filter.
@@ -173,6 +183,8 @@ export function applyLightLeaks(ctx, width, height, amount) {
   ctx.restore();
 }
 
+const DUST_SEED = 1977;
+
 // Vignette + dust specks. The warm fade/lift part of "age" is handled in
 // pixelPass.js (cheap, per-pixel); this is just the spatial half.
 export function applyAgeOverlay(ctx, width, height, amount) {
@@ -191,14 +203,16 @@ export function applyAgeOverlay(ctx, width, height, amount) {
   ctx.fillRect(0, 0, width, height);
   ctx.restore();
 
-  const rand = mulberry32(hashDims(width, height));
+  // Fixed seed: the specks must land in the same places in preview and save.
+  const rand = mulberry32(DUST_SEED);
+  const scale = effectScale(width, height);
   ctx.save();
   ctx.fillStyle = "rgba(255,255,255,0.6)";
   const speckCount = Math.round(30 * strength);
   for (let i = 0; i < speckCount; i++) {
     const x = rand() * width;
     const y = rand() * height;
-    const r = 0.5 + rand() * 1.2;
+    const r = (0.5 + rand() * 1.2) * scale;
     ctx.globalAlpha = (0.15 + rand() * 0.3) * strength;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);

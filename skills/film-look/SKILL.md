@@ -168,15 +168,18 @@ functions (amount is 0–100 from its slider), called in a fixed order by
    `app.js`.
 
 If the effect needs deterministic-but-varied texture (like age's dust), seed
-`mulberry32(hashDims(width, height))` from `colorMath.js` rather than raw
+`mulberry32` from `colorMath.js` with a fixed constant rather than raw
 `Math.random()`, so it doesn't flicker on every re-render of the same photo.
 
 Never use `ctx.filter` (`blur()`, `brightness()` and so on): Safari ignores
 it silently. For a blur, reuse the box passes in `applySoftness`, and scale
 the radius by image size so preview and export match.
 
+**Size**: multiply every pixel size (shift, radius, shrink factor) by
+`effectScale(width, height)`, or the 0.3MP preview and the save won't match.
+
 **Performance**: any per-pixel loop you add runs once per render at the
-~2MP preview size (`app.js`'s `scheduleRender`/`doRender`, triggered on
+~0.3MP preview size (`app.js`'s `updatePreview`, triggered on
 slider `change`/release - not continuously while dragging, see
 `notes/spec.md` "Controls") and again at up to ~16MP on Save. Avoid
 `Math.hypot`/`sqrt` or divisions inside the innermost loop if a cheaper
@@ -224,7 +227,7 @@ Two things worth doing deliberately rather than by habit:
 - **Performance-sensitive changes**: don't estimate — measure, and not just
   in a desktop headless browser, and not just render timing in isolation.
   `page.evaluate` can `import('./js/pipeline.js')` directly and time
-  `render()` in a loop against a synthetic ~2MP canvas with every slider
+  `render()` in a loop against synthetic ~0.3MP and ~12MP canvases with every slider
   near max, using `performance.now()` — useful for catching regressions in
   the JS math itself, but it will *not* surface GPU-readback-sync costs the
   way a real phone does, and it can't surface "fast in isolation but still

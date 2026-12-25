@@ -14,6 +14,7 @@
 // dedicated, reused `willReadFrequently` canvas; the GPU-accelerated
 // `destCanvas` is reserved for the drawImage/gradient effects only.
 
+import { createCanvas } from "./canvas.js";
 import { applyColorPass } from "./pixelPass.js";
 import {
   applyChromaticAberration,
@@ -28,7 +29,7 @@ let pixelCtx = null;
 
 function getPixelContext(width, height) {
   if (!pixelCanvas) {
-    pixelCanvas = document.createElement("canvas");
+    pixelCanvas = createCanvas(width, height);
     pixelCtx = pixelCanvas.getContext("2d", { willReadFrequently: true });
   }
   if (pixelCanvas.width !== width || pixelCanvas.height !== height) {

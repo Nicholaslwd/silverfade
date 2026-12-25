@@ -136,7 +136,3 @@ export function mulberry32(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-
-export function hashDims(w, h) {
-  return ((w * 73856093) ^ (h * 19349663)) >>> 0;
-}

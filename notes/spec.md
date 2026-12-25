@@ -116,7 +116,7 @@ reproductions — treat the look, not the numbers, as the spec.
   `grainStyle` "film"/"digital" texture variant tied to Era) - removed
   outright rather than kept alongside Softness, per direct instruction;
   don't reintroduce grain noise without being asked.
-- **Glow** (0–100, default 0) — cheap bloom: downscale the frame ~16x (free
+- **Glow** (0–100, default 0) — cheap bloom: downscale the frame (16x at 2MP, scaled with image size) (free
   blur), screen-blend it back over the full-res image.
 - **Chromatic Aberration** (0–100, default 0) — radial per-channel pixel
   shift (red shifted outward, blue shifted inward), magnitude proportional
@@ -143,7 +143,7 @@ reproductions — treat the look, not the numbers, as the spec.
   unwanted" philosophy the old Age slider had. The fade itself has three
   parts: a color-shift (done in the pixel pass, cheap — see "Era: physical
   dye-fade model"), a radial vignette (multiply-blended), and sparse
-  deterministically-seeded dust specks (seeded by image dimensions so they
+  deterministically-seeded dust specks (fixed seed and scaled radius, so they match in preview and save and
   don't flicker between re-renders of the same photo). An earlier version
   also drew full-height scratch lines here; removed - at any real strength
   they read as a rendering bug rather than a deliberate texture. An even
@@ -159,8 +159,8 @@ update what: the `input` event (fires continuously while dragging) only
 updates the live number/label readout - cheap text, never competing with
 the render pipeline for the main thread, so the thumb always tracks the
 touch exactly. The actual image only re-renders once, on `change` (fires
-once, when the drag/tap ends), coalesced through a single
-`requestAnimationFrame`. This was a deliberate correction: rendering on
+once, when the drag/tap ends), with later changes
+merged into one follow-up render. This was a deliberate correction: rendering on
 every `input` event was the original design, and still felt sluggish on a
 real phone even after the willReadFrequently/resolution fixes below -
 because *any* main-thread work competing with an active drag gesture reads
@@ -282,19 +282,22 @@ Budget is in **total pixel count (megapixels)**, not longest-edge, so it
 bounds actual per-pixel processing cost consistently regardless of a
 photo's aspect ratio (`fitCanvasToPixelBudget` in `app.js`):
 
-- **Preview canvas** (~2MP): the only resolution used while actively
+- **Preview canvas** (~0.3MP): the only resolution used while actively
   editing - built once at image load from the decoded `ImageBitmap`, and
   rendered into on any slider `change` (fires once, when a drag/tap ends)
   or discrete action (profile click, reset), via `app.js`'s
-  `scheduleRender()`, coalesced through a single `requestAnimationFrame`.
+  `updatePreview()`: one render at a time, and changes made meanwhile are
+  merged into one follow-up render.
   There's no separate smaller "draft" tier for *during* a drag - see
   "Controls" above for why that's no longer needed: sliders don't trigger a
   render on `input` at all anymore, only on release, so every render
-  already happens at most once per gesture rather than continuously. At
-  normal phone-screen viewing size, 2MP and a 12-48MP original are visually
-  indistinguishable - this budget is about keeping each render cheap, not a
-  visible quality cap.
-- **Save** (~16MP cap): re-decodes from the original `ImageBitmap` and runs
+  already happens at most once per gesture rather than continuously. It
+  was ~2MP until the sliders were still freezing during each render on a
+  phone; 0.3MP is about 6x faster (WebKit on a Mac, every effect on: 46ms
+  vs 284ms). The cost is that the preview is visibly softer than the saved
+  photo on a high-density screen. Effect sizes go through `effectScale()`
+  so their proportions match between preview and save.
+- **Save** (~16MP cap): decodes the original file again and runs
   the *same* `pipeline.render()` function at up to 16 million total pixels.
   This is a safety cap, not a quality one: iOS Safari has historically hard
   capped canvases at 4096×4096 (~16.78M px) regardless of aspect ratio,
@@ -349,13 +352,13 @@ per-pixel math is already cheap (a handful of multiply-adds, no trig/
 matrix ops), and a 3D LUT's scattered 8-corner memory reads are large
 enough (a 33³ grid is ~430KB) to risk being *less* cache-friendly than the
 current small 256-entry 1D LUTs, not more - a plausible wash or regression,
-not a confirmed win, for real complexity cost. OffscreenCanvas + a Web
-Worker (move pixel math off the main thread entirely) is a legitimate
-further step if 1-2 above turn out insufficient on real hardware, but is
-the highest-complexity option researched and was deliberately saved for
-if/when it's actually needed - and is less likely to be necessary now that
-fix 2 above removes the continuous per-frame render load it would have
-been offloading in the first place.
+not a confirmed win, for real complexity cost.
+
+**Third fix: Web Workers.** Renders on release still froze the sliders until
+they finished, and Save froze the page for about 2 seconds. Both now run in
+workers (`renderer.js`). Longest block in WebKit on a Mac: slider release
+89ms to 10ms, 12MP save 1907ms to 10ms. Total save time is about the same;
+the work moved, it did not shrink. Not yet measured on an iPhone.
 
 ## Explicitly out of scope (for now)
 

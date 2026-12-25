@@ -31,6 +31,10 @@ web/
     pixelPass.js        the one per-pixel pass: normalize → profile → strength → age-fade
     effects.js           spatial/canvas-level effects: chromatic aberration, softness (blur), glow, light leaks, age vignette+dust
     pipeline.js          orchestrates pixelPass + effects, used for both live preview and full-res export
+    canvas.js            canvas helpers that work on the page and in workers
+    exportPhoto.js       full-size render + JPEG encode for Save
+    renderWorker.js      worker entry point: runs preview renders and exports
+    renderer.js          page side: sends work to the workers, falls back to the page
     app.js               DOM wiring only: upload, profile buttons, sliders, compare drag, save
 ```
 
@@ -61,8 +65,9 @@ only touch `presets.js` (data) or `effects.js`/`pixelPass.js` (math) — not
   bleed back through. That's expected, not a bug.
 - **Resolution budget is in total pixel count, not longest-edge**
   (`fitCanvasToPixelBudget` in `app.js`) — bounds actual processing cost
-  consistently regardless of aspect ratio. One preview tier (~2MP) covers
-  all live editing; export is ~16MP (Save). Both share the exact same
+  consistently regardless of aspect ratio. Editing uses one ~0.3MP
+  copy so changes show quickly; Save re-renders the original
+  at up to ~16MP. Both share the exact same
   `pipeline.js` `render()` function so preview and export always match,
   just at different sizes. There's no separate smaller "draft" tier for
   mid-drag anymore — see the slider-behavior bullet below for why it
@@ -70,12 +75,15 @@ only touch `presets.js` (data) or `effects.js`/`pixelPass.js` (math) — not
 - **Sliders only re-render on release, not while dragging** — `input`
   events (fire continuously while dragging) only update the live number
   label; `change` (fires once, on release) is what actually calls
-  `scheduleRender()`. This was added *after* the `willReadFrequently` fix
+  `updatePreview()`. This was added *after* the `willReadFrequently` fix
   below and the resolution work, because even a fast render still read as
   lag when it competed with an active drag gesture for the main thread —
   the fix had to be behavioral (don't render mid-drag at all), not just
   computational (make the render faster). Don't re-add a render call to a
   slider's `input` handler.
+- **Effect sizes must scale with the image** — sizes in `effects.js` are
+  tuned at 2MP and multiplied by `effectScale()`. A fixed pixel size would
+  look about 6x bigger in the 0.3MP preview than in a 12MP save.
 - **Export caps at 16MP, not the photo's true original resolution** — a
   deliberate safety margin, not a quality cap. iOS Safari has historically
   hard-capped canvases at 4096×4096 (~16.78M px total) regardless of aspect
@@ -94,18 +102,19 @@ only touch `presets.js` (data) or `effects.js`/`pixelPass.js` (math) — not
   slider-dragging on real phones — researched and confirmed: reading pixels
   back from a GPU-backed canvas forces an expensive GPU→CPU sync on *every
   call*, regardless of how small the canvas is, so shrinking resolution
-  alone (the preview tier was already well under 2MP before this fix)
+  alone (the preview was already ~2MP or less before this fix)
   doesn't touch this cost. Don't merge the two canvases/contexts back into
   one —
   `willReadFrequently` disables GPU acceleration for the *whole* context it's
   set on, so putting the gradient effects on the same context would trade
   this slowdown for a different one.
-- **A 3D color LUT and OffscreenCanvas+Worker were researched and
-  deliberately not implemented** — see `notes/spec.md` "Resolution
-  handling" for why (cache-locality risk for the LUT given how cheap our
-  per-pixel math already is; complexity/QA cost for the worker). Don't add
-  either without new evidence the above fix isn't enough, profiled on real
-  hardware.
+- **Rendering runs in Web Workers** (`renderer.js`) — one long-lived worker
+  for the preview, plus a temporary one per save that is terminated to free
+  its memory. Code reached from `pipeline.js` or `exportPhoto.js` must not
+  touch `document`; use `createCanvas()`. Browsers without worker canvases
+  (iOS before 16.4) render on the page, so test that path too.
+- **A 3D color LUT was researched and not implemented** — see
+  `notes/spec.md` "Resolution handling".
 - **File input must stay in the layout** (`.visually-hidden` CSS, not the
   `hidden` attribute) and must not have a `capture` attribute — both are
   real WebKit/iOS gotchas that broke picking an existing photo from the
