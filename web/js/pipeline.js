@@ -10,13 +10,14 @@
 // GPU acceleration for *everything else* done on that same context - so a
 // context doing both pixel work AND the drawImage/gradient-based spatial
 // effects (glow, light leaks, age vignette) would just move the cost
-// around. Pixel work (color pass, chromatic aberration) happens on a
+// around. Pixel work (color pass, chromatic aberration, softness) happens on a
 // dedicated, reused `willReadFrequently` canvas; the GPU-accelerated
 // `destCanvas` is reserved for the drawImage/gradient effects only.
 
 import { applyColorPass } from "./pixelPass.js";
 import {
   applyChromaticAberration,
+  applySoftness,
   applyGlow,
   applyLightLeaks,
   applyAgeOverlay
@@ -48,14 +49,13 @@ export function render(sourceCanvas, destCanvas, settings) {
   applyColorPass(imageData, {
     profile: settings.profile,
     strength: settings.strength,
-    grainAmount: settings.grain,
-    grainStyle: settings.grainStyle,
     ageAmount: settings.age,
     dyeShiftStrength: settings.dyeShiftStrength
   });
   pctx.putImageData(imageData, 0, 0);
 
   applyChromaticAberration(pctx, width, height, settings.chromaticAberration);
+  applySoftness(pctx, width, height, settings.softness);
 
   destCanvas.width = width;
   destCanvas.height = height;

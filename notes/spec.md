@@ -39,9 +39,10 @@ Concretely, each profile here is three independent-per-pixel stages:
    oranges desaturate more than blues").
 
 None of this looks at neighboring pixels or image-wide statistics. The
-spatial effects (grain, glow, chromatic aberration, light leaks, vignette/
-dust) are the opposite — they inherently depend on position or neighbors —
-and are kept in a separate module (`effects.js`) for that reason.
+spatial effects (softness, glow, chromatic aberration, light leaks,
+vignette/dust) are the opposite — they inherently depend on position or
+neighbors — and are kept in a separate module (`effects.js`) for that
+reason.
 
 ### Why there's a "de-punch" step before grading
 
@@ -105,9 +106,16 @@ reproductions — treat the look, not the numbers, as the spec.
   toward the untouched original. Applies uniformly, including to monochrome
   profiles (so a partial-strength Hard Mono intentionally lets some
   original color show through — a "faded" effect, not a bug).
-- **Grain** (0–100, default 0) — noise, luminance-weighted-monochrome
-  ("film" style, peaks in midtones) or per-channel ("digital" style, set by
-  Era — see below).
+- **Softness** (0–100, default 0) — optical/print softness: a Gaussian-like
+  blur (three box passes each way, plain JS in `applySoftness`). At 100 the
+  sigma is 0.13% of the photo's short side, measured from the edges of a
+  real 1980s print, so 100 matches that print's edge softness. It scales
+  with image size so preview and export look equally soft. It does not use
+  `ctx.filter`: Safari doesn't support it and silently ignores it. Replaced a
+  "Grain" slider (per-pixel luminance-weighted monochrome noise, with a
+  `grainStyle` "film"/"digital" texture variant tied to Era) - removed
+  outright rather than kept alongside Softness, per direct instruction;
+  don't reintroduce grain noise without being asked.
 - **Glow** (0–100, default 0) — cheap bloom: downscale the frame ~16x (free
   blur), screen-blend it back over the full-res image.
 - **Chromatic Aberration** (0–100, default 0) — radial per-channel pixel
@@ -124,25 +132,27 @@ reproductions — treat the look, not the numbers, as the spec.
 - **Era** — a discrete 4-stop slider (`'70s` / `'80s` / `'90s` / `00s`), not
   a continuous 0-100 dial and not buttons. It **replaced** a plain 0-100
   "Age" slider: there's no "off" position, the app always applies some
-  decade's fade - the only choice is which one. Moving it sets three things
-  at once: `dyeShiftStrength`, `grainStyle`, and a fixed fade intensity (the
-  old "Age" amount) baked into that decade - see "Era: physical dye-fade
-  model" below for what each means. Era is **not** "what film stock/camera
-  was used" (that's Profile's job) and it does **not** touch
-  Strength/Grain/Glow/Chromatic Aberration/Light Leaks - those stay fully
-  independent sliders. Defaults to `'70s` (index 0) on load and on Reset -
-  the strongest fade, continuing the "on by default, dial back if unwanted"
-  philosophy the old Age slider had. The fade itself has three parts: a
-  color-shift (done in the pixel pass, cheap — see "Era: physical dye-fade
-  model"), a radial vignette (multiply-blended), and sparse
+  decade's fade - the only choice is which one. Moving it sets two things
+  at once: `dyeShiftStrength` and a fixed fade intensity (the old "Age"
+  amount) baked into that decade - see "Era: physical dye-fade model" below
+  for what it means. Era is **not** "what film stock/camera was used"
+  (that's Profile's job) and it does **not** touch
+  Strength/Softness/Glow/Chromatic Aberration/Light Leaks - those stay
+  fully independent sliders. Defaults to `'70s` (index 0) on load and on
+  Reset - the strongest fade, continuing the "on by default, dial back if
+  unwanted" philosophy the old Age slider had. The fade itself has three
+  parts: a color-shift (done in the pixel pass, cheap — see "Era: physical
+  dye-fade model"), a radial vignette (multiply-blended), and sparse
   deterministically-seeded dust specks (seeded by image dimensions so they
   don't flicker between re-renders of the same photo). An earlier version
   also drew full-height scratch lines here; removed - at any real strength
   they read as a rendering bug rather than a deliberate texture. An even
   earlier version had Era as four preset buttons that bundled *all six*
-  sliders together; that's gone - buttons forced grain/glow/etc. to specific
-  values whenever you picked a decade, which fought with wanting to dial in
-  your own look while still picking "how faded."
+  sliders together, and also carried a `grainStyle` ("film"/"digital" grain
+  texture) field; both are gone now that Grain itself no longer exists -
+  buttons forced grain/glow/etc. to specific values whenever you picked a
+  decade, which fought with wanting to dial in your own look while still
+  picking "how faded."
 
 All sliders (including Era) are deliberately asymmetric about when they
 update what: the `input` event (fires continuously while dragging) only
@@ -160,8 +170,9 @@ first.
 
 **Reset** restores the *entire* edit state, not just the sliders: Profile
 back to `PROFILES[0]` (Provina), Era back to index 0 (`'70s`), and
-Strength/Grain/Glow/Chromatic Aberration/Light Leaks to `DEFAULT_SLIDERS` in
-`app.js`. An earlier version only reset the sliders and left whatever
+Strength/Softness/Glow/Chromatic Aberration/Light Leaks to
+`DEFAULT_SLIDERS` in `app.js`. An earlier version only reset the sliders
+and left whatever
 Profile was active, so the image still looked edited after "reset" - if
 Reset ever again stops producing `PROFILES[0]` + era index 0 + default
 sliders, that's this regression back.
@@ -192,8 +203,8 @@ stops is selected - there's no "no era" state, see "Controls" above):
   unlike the baseline above.
 
 `dyeShiftStrength` by era, corrected after researching actual photochemistry
-(see sources below) and checking against real reference photos from the
-70s, 80s, and early 2000s:
+(see sources below) and checking against real reference prints from the
+80s and early 2000s (the 70s and 90s values rest on the research alone):
 
 | Era | `dyeShiftStrength` | Why |
 |---|---|---|
@@ -213,25 +224,24 @@ fade rates), [FilmCare.org - Dye Fade](https://filmcare.org/vd_dyefade.php),
 [Kodacolor - Wikipedia](https://en.wikipedia.org/wiki/Kodacolor_(still_photography)),
 [Early Kodacolor Print Deterioration](https://www.photomemorabilia.co.uk/Colour_Darkroom/Kodacolor_Print_Deterioration.html).
 
-The 2000s era's "different kind of color" beyond its near-zero
-`dyeShiftStrength` comes from `grainStyle: "digital"` (CCD-era sensor
-noise) - this deliberately models the "digicam capture" aesthetic
-specifically, not a claim that every 2000s photo was digital (plenty were
-still film+print, which the near-zero dye-shift + nonzero baseline fade
-already covers). If you want the digicam look's characteristic lens
-fringing too, turn up Chromatic Aberration yourself - it's an independent
-slider Era doesn't touch (see "Controls" above). Vignette and dust (the
-spatial half of the fade, in `effects.js`) aren't gated by
-`dyeShiftStrength` and still apply at whatever intensity the selected era's
-fixed fade amount gives, since those represent lens/scan artifacts rather
-than print dye.
+The 2000s era's near-zero `dyeShiftStrength` means it's barely distinguished
+from "no fade at all" on its own now that the `grainStyle` "digital" CCD
+noise texture it used to carry is gone (removed along with Grain itself -
+see "Controls" above). If you want a digicam-era look, turn up Chromatic
+Aberration yourself for lens fringing - it's an independent slider Era
+doesn't touch. Vignette and dust (the spatial half of the fade, in
+`effects.js`) aren't gated by `dyeShiftStrength` and still apply at
+whatever intensity the selected era's fixed fade amount gives, since those
+represent lens/scan artifacts rather than print dye.
 
 Two earlier versions of Era are worth knowing about so neither comes back:
 1. Era as four buttons that bundled *all six* sliders together per decade
-   (grain/glow/chromatic aberration/light leaks included). Removed because
-   it fought with wanting to dial in your own look while still picking "how
-   faded" - now Era only sets `dyeShiftStrength`, `grainStyle`, and the
-   fade amount; the other five sliders are independent.
+   (grain/glow/chromatic aberration/light leaks included) and also carried
+   a `grainStyle` field. Removed because it fought with wanting to dial in
+   your own look while still picking "how faded" - now Era only sets
+   `dyeShiftStrength` and the fade amount; the other five sliders
+   (including Softness, which also didn't exist yet at that point) are
+   independent.
 2. Before that, Era modeled "what a 70s/80s/90s camera's film stock looked
    like" via slider-preset bundles alone, with no dedicated fade model at
    all - conflating what Profile and Age already separate (Profile = camera
@@ -239,7 +249,7 @@ Two earlier versions of Era are worth knowing about so neither comes back:
    vibes.
 
 Don't re-introduce either - Era is a single discrete slider, scoped to the
-dye-fade/grain-style axis only.
+dye-fade axis only.
 
 ## Upload
 

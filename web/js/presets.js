@@ -90,7 +90,7 @@ export function getProfile(id) {
 //
 // The real chemistry (verified against film-preservation sources - see
 // notes/spec.md "Era: physical dye-fade model" for citations, and against
-// real reference photos from the 70s/80s/2000s): chromogenic color prints
+// real reference prints from the 80s/2000s): chromogenic color prints
 // are three dye layers (cyan, magenta, yellow). Cyan is the least stable
 // and fades fastest, so old prints characteristically drift red/magenta
 // while blue/green fidelity recedes - a CONTENT-PROPORTIONAL asymmetry
@@ -121,34 +121,23 @@ export function getProfile(id) {
 //                    now, and consumer printing was increasingly digital.
 //                    Matches a real early-2000s reference print checked
 //                    against this: mild softness/warmth, no red/magenta
-//                    cast. Its "different kind of color" instead comes from
-//                    grainStyle: "digital" (CCD-era sensor noise) and a
-//                    heavier chromatic aberration default (cheap digicam
-//                    lens fringing) - deliberately modeling the "digicam"
-//                    capture aesthetic specifically, not a claim that every
-//                    2000s photo was digital (plenty were still film+print,
-//                    which is what the baseline-only fade above covers).
-//
-// grainStyle: "film" (default) is the organic, luminance-weighted monochrome
-// grain used by the three film decades. "digital" is used by the 2000s era
-// to evoke early CCD-sensor noise instead: independent per-channel noise
-// that doesn't peak in the midtones the way film grain does.
+//                    cast. Plenty of 2000s photos were still film+print,
+//                    which is what the baseline-only fade above covers.
 //
 // Era is a single discrete slider (4 stops, app.js `applyEraByIndex`) - not
 // buttons, and not a bundle of preset slider values. It replaces what used
 // to be a plain 0-100 "Age" slider: moving it picks which decade's fade
-// chemistry applies (dyeShiftStrength, grainStyle, and a fixed `age`
-// intensity), while Strength/Grain/Glow/Chromatic Aberration/Light Leaks
-// stay fully independent, continuously user-controlled sliders untouched by
-// Era. There is no "off" position - the app always applies some decade's
-// fade; the only choice is which one.
+// chemistry applies (dyeShiftStrength and a fixed `age` intensity), while
+// Strength/Softness/Glow/Chromatic Aberration/Light Leaks stay fully
+// independent, continuously user-controlled sliders untouched by Era. There
+// is no "off" position - the app always applies some decade's fade; the
+// only choice is which one.
 export const ERAS = [
   {
     id: "era-70s",
     name: "'70s",
     tagline: "Strong dye-shift: reds deepen, blues & greens recede",
     dyeShiftStrength: 1.0,
-    grainStyle: "film",
     age: 90
   },
   {
@@ -156,7 +145,6 @@ export const ERAS = [
     name: "'80s",
     tagline: "Moderate dye-shift, warm and a little soft",
     dyeShiftStrength: 0.5,
-    grainStyle: "film",
     age: 70
   },
   {
@@ -164,15 +152,13 @@ export const ERAS = [
     name: "'90s",
     tagline: "Mostly even fade, faint dye-shift",
     dyeShiftStrength: 0.2,
-    grainStyle: "film",
     age: 45
   },
   {
     id: "era-2000s",
     name: "00s",
-    tagline: "Digicam CCD noise, barely faded",
+    tagline: "Barely faded, close to the original print",
     dyeShiftStrength: 0,
-    grainStyle: "digital",
     age: 15
   }
 ];

@@ -1,6 +1,6 @@
 ---
 name: film-look
-description: Use when adding, tuning, or debugging a film/lens look (Silver Film or Ficoh profile), the decade Era slider (70s/80s/90s/00s), or a creative effect (grain, glow, chromatic aberration, light leaks) in the Silverfade app. Covers the data shape for profiles and eras, where each effect lives, and the reasoning behind the color pipeline so changes stay consistent with the rest of the app.
+description: Use when adding, tuning, or debugging a film/lens look (Silver Film or Ficoh profile), the decade Era slider (70s/80s/90s/00s), or a creative effect (softness/blur, glow, chromatic aberration, light leaks) in the Silverfade app. Covers the data shape for profiles and eras, where each effect lives, and the reasoning behind the color pipeline so changes stay consistent with the rest of the app.
 ---
 
 # Film look & effect authoring for Silverfade
@@ -18,10 +18,10 @@ makes it behave like a real camera LUT. All profile data lives in
 `web/js/colorMath.js`. Keep it that way — don't add spatial logic to a
 profile.
 
-An **effect** (grain, glow, chromatic aberration, light leaks, the Era
-fade's vignette/dust) is the opposite: it's inherently spatial (position,
-blur, neighbors) and lives in `web/js/effects.js`, applied after the color
-pass by `web/js/pipeline.js`.
+An **effect** (softness/blur, glow, chromatic aberration, light leaks, the
+Era fade's vignette/dust) is the opposite: it's inherently spatial
+(position, blur, neighbors) and lives in `web/js/effects.js`, applied after
+the color pass by `web/js/pipeline.js`.
 
 Every profile and effect is driven by the **iPhone-input assumption**: the
 photo already has Apple's own contrast/saturation baked in, so a fixed
@@ -109,24 +109,24 @@ chemically aged by now — not what camera/film stock was popular then
   name: "'70s",            // shown in the output readout + tick label
   tagline: "...",           // tick label's title/tooltip only
   dyeShiftStrength: 1.0,    // 0-1, see below
-  grainStyle: "film",       // or "digital" - read by pixelPass.js's grain branch
   age: 90                   // fixed fade-intensity this era applies (0-100, same scale the old Age slider used)
 }
 ```
 
 Era and Profile are orthogonal: moving the Era slider doesn't touch
 `state.profileId`, and picking a Profile doesn't touch
-`state.eraId`/`dyeShiftStrength`/`grainStyle`. Era also does **not** touch
-Strength/Grain/Glow/Chromatic Aberration/Light Leaks - `app.js`'s
-`applyEraByIndex()` only ever sets `state.grainStyle`,
-`state.dyeShiftStrength`, and `state.eraId` (which `currentSettings()`
-reads `.age` from via `getEra()`). **Don't make Era set the other five
-sliders again** - an earlier version had Era as 4 buttons that bundled all
-six sliders per decade, which fought with wanting to dial in your own
-grain/glow/etc. while still picking "how faded." If you want a slider's
-value to vary by era, that's a sign it belongs in `ERAS` as a new named
-field (like `age` or `dyeShiftStrength`), read explicitly in
-`currentSettings()` - not a return to auto-setting the general sliders.
+`state.eraId`/`dyeShiftStrength`. Era also does **not** touch
+Strength/Softness/Glow/Chromatic Aberration/Light Leaks - `app.js`'s
+`applyEraByIndex()` only ever sets `state.dyeShiftStrength` and
+`state.eraId` (which `currentSettings()` reads `.age` from via
+`getEra()`). **Don't make Era set the other five sliders again** - an
+earlier version had Era as 4 buttons that bundled all six sliders per
+decade (plus a `grainStyle` "film"/"digital" texture field, removed along
+with the Grain slider itself), which fought with wanting to dial in your
+own look while still picking "how faded." If you want a slider's value to
+vary by era, that's a sign it belongs in `ERAS` as a new named field (like
+`age` or `dyeShiftStrength`), read explicitly in `currentSettings()` - not
+a return to auto-setting the general sliders.
 
 `pixelPass.js`'s age block always applies a uniform baseline fade when the
 era's `age` is > 0 (contrast/saturation loss + flat paper-yellowing, same
@@ -142,7 +142,7 @@ needed, and what real prints do).
 
 The current `dyeShiftStrength` values (70s=1.0, 80s=0.5, 90s=0.2, 2000s=0)
 were corrected after researching actual film/print dye-stability history
-and checking against real reference photos spanning those decades - don't
+and checking 80s and 2000s against real reference prints - don't
 change them back toward "70s=mild/even, 80s=strongest" without re-deriving
 from sources; that was the original (wrong) assumption. See `notes/spec.md`
 for the citations.
@@ -160,8 +160,8 @@ functions (amount is 0–100 from its slider), called in a fixed order by
 `web/js/pipeline.js`'s `render()`. To add a new one:
 1. Write the function in `effects.js` following the existing signature.
 2. Call it from `pipeline.js` in the position that makes sense relative to
-   the existing order (color pass → chromatic aberration → glow → light
-   leaks → age overlay).
+   the existing order (color pass → chromatic aberration → softness → glow
+   → light leaks → age overlay).
 3. Add a slider to `index.html`'s `.controls` block (copy an existing
    `.control` div, matching `id`s to what you pass through
    `currentSettings()` in `app.js`) and add its id to `SLIDER_IDS` in
@@ -170,9 +170,10 @@ functions (amount is 0–100 from its slider), called in a fixed order by
 If the effect needs deterministic-but-varied texture (like age's dust), seed
 `mulberry32(hashDims(width, height))` from `colorMath.js` rather than raw
 `Math.random()`, so it doesn't flicker on every re-render of the same photo.
-Grain is the one intentional exception — it uses raw `Math.random()` per
-pixel per render because fresh noise each frame reads as grain, not a
-texture overlay.
+
+Never use `ctx.filter` (`blur()`, `brightness()` and so on): Safari ignores
+it silently. For a blur, reuse the box passes in `applySoftness`, and scale
+the radius by image size so preview and export match.
 
 **Performance**: any per-pixel loop you add runs once per render at the
 ~2MP preview size (`app.js`'s `scheduleRender`/`doRender`, triggered on
@@ -206,7 +207,8 @@ cd web && python3 -m http.server 8000   # must be served, not opened via file://
 ```
 
 Then drive it with a headless browser (Playwright is the known-working
-option — `npx playwright install chromium` once, then a short script that
+option — `npx playwright install webkit chromium` once; always test
+in WebKit, since the target is iPhone Safari, then a short script that
 navigates, uploads a sample image, clicks the profile/slider you changed,
 and screenshots the result). Actually look at the screenshot and check for
 thrown console errors — don't declare a visual change correct without

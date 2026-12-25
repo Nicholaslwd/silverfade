@@ -28,8 +28,8 @@ web/
   js/
     presets.js         profile + era DATA only (curves, split-tone, saturation, dyeShiftStrength) — no logic
     colorMath.js        generic color math: LUT builders, fast hue-sat scale, seeded RNG
-    pixelPass.js        the one per-pixel pass: normalize → profile → strength → age-fade → grain
-    effects.js           spatial/canvas-level effects: chromatic aberration, glow, light leaks, age vignette+dust
+    pixelPass.js        the one per-pixel pass: normalize → profile → strength → age-fade
+    effects.js           spatial/canvas-level effects: chromatic aberration, softness (blur), glow, light leaks, age vignette+dust
     pipeline.js          orchestrates pixelPass + effects, used for both live preview and full-res export
     app.js               DOM wiring only: upload, profile buttons, sliders, compare drag, save
 ```
@@ -113,21 +113,36 @@ only touch `presets.js` (data) or `effects.js`/`pixelPass.js` (math) — not
 - **Era is a discrete 4-stop slider, not buttons, and there's no plain
   "Age" slider anymore.** `ERAS` in `presets.js` has 4 entries (`'70s`
   index 0 through `00s` index 3); moving the slider picks an index and sets
-  exactly three things from that era: `dyeShiftStrength`, `grainStyle`, and
-  a fixed fade-intensity (`age`, read by `pixelPass.js` the same as the old
-  Age slider value). It deliberately does **not** touch
-  Strength/Grain/Glow/Chromatic Aberration/Light Leaks - those are
+  exactly two things from that era: `dyeShiftStrength` and a fixed
+  fade-intensity (`age`, read by `pixelPass.js` the same as the old Age
+  slider value). It deliberately does **not** touch
+  Strength/Softness/Glow/Chromatic Aberration/Light Leaks - those are
   independent sliders. An earlier version had Era as 4 buttons that bundled
-  *all six* sliders per decade; that fought with wanting to dial in your
-  own look while still picking "how faded," so it's gone - don't bring back
+  *all six* sliders per decade (and also carried a `grainStyle` field, since
+  removed along with Grain); that fought with wanting to dial in your own
+  look while still picking "how faded," so it's gone - don't bring back
   button-based Era presets that touch every slider.
+- **Never use `ctx.filter`** — Safari doesn't support it and silently
+  ignores it, so the effect does nothing on an iPhone while passing every
+  Chromium test. Softness first shipped broken this way.
+- **Grain was removed and replaced with Softness** — a blur (box passes in
+  plain JS, on the `willReadFrequently` canvas) instead of
+  per-pixel noise. Modeled directly on a real reference photo showing the
+  soft, low-acutance edges of an actual print/enlargement rather than a
+  modern phone's sharpened "digital" look - 100 is meant to remove that
+  digital crispness, not just add texture. This was a deliberate,
+  instructed replacement, not an addition alongside Grain - don't
+  reintroduce per-pixel grain noise without being asked, and note that
+  `grainStyle` (the old "film"/"digital" texture variant tied to Era) went
+  away with it, so the 2000s era is now distinguished only by its near-zero
+  `dyeShiftStrength`.
 - **`dyeShiftStrength` (0-1) models real dye chemistry, not vibes**:
   chromogenic prints lose cyan dye fastest, so real faded photos drift red/
   magenta while blue/green recede - a *content-proportional* asymmetry
   layered on top of a uniform baseline fade (contrast/saturation loss + flat
   paper-yellowing) that always applies when the era's fade amount is > 0.
-  Verified against actual photochemistry research and real reference
-  photos, not assumed: **70s = 1.0 (strongest - pre-1982/83 Kodak/Fuji cyan
+  Based on photochemistry research, with 80s and 2000s checked against
+  real reference prints (70s and 90s have not been): **70s = 1.0 (strongest - pre-1982/83 Kodak/Fuji cyan
   instability), 80s = 0.5 (moderate/transitional), 90s = 0.2 (mild), 2000s
   = 0 (negligible)**. An earlier version had this backwards (70s="even"/no
   shift, 80s=strongest) - real photochemistry says the opposite. See
@@ -153,7 +168,8 @@ examples.
 
 There's no test suite (small enough app that it isn't warranted). To verify
 UI changes, serve `web/` and drive it with a headless browser (Playwright
-works; install once via `npx playwright install chromium`) — upload a test
+works; install once via `npx playwright install webkit chromium`, and always
+test in WebKit because the target is iPhone Safari) — upload a test
 image, click through profiles, exercise sliders, check `console --errors`/
 `page.on('pageerror')` for nothing thrown, and actually look at a screenshot.
 Don't declare a visual change done without seeing it rendered.

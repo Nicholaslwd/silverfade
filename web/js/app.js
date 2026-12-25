@@ -20,7 +20,7 @@ const PREVIEW_MAX_PIXELS = 2_000_000; // ~2MP
 // (the default non-ProRAW capture size) this cap never actually engages -
 // "original resolution" and "16MP" are the same number.
 const EXPORT_MAX_PIXELS = 16_000_000;
-const SLIDER_IDS = ["strength", "grain", "glow", "chromaticAberration", "lightLeaks"];
+const SLIDER_IDS = ["strength", "softness", "glow", "chromaticAberration", "lightLeaks"];
 const DEFAULT_ERA_INDEX = 0; // '70s - strongest fade, "on by default" philosophy
 
 const uploadSection = document.getElementById("uploadSection");
@@ -43,14 +43,13 @@ const eraSlider = document.getElementById("era");
 const eraVal = document.getElementById("eraVal");
 const eraTicks = document.getElementById("eraTicks");
 
-const DEFAULT_SLIDERS = { strength: 70, grain: 0, glow: 0, chromaticAberration: 0, lightLeaks: 0 };
+const DEFAULT_SLIDERS = { strength: 70, softness: 0, glow: 0, chromaticAberration: 0, lightLeaks: 0 };
 
 const state = {
   bitmap: null,
   sourceFull: null,
   profileId: PROFILES[0].id,
   eraId: ERAS[DEFAULT_ERA_INDEX].id,
-  grainStyle: ERAS[DEFAULT_ERA_INDEX].grainStyle,
   dyeShiftStrength: ERAS[DEFAULT_ERA_INDEX].dyeShiftStrength
 };
 
@@ -71,11 +70,10 @@ function doRender() {
 function currentSettings() {
   return {
     profile: getProfile(state.profileId),
-    grainStyle: state.grainStyle,
     dyeShiftStrength: state.dyeShiftStrength,
     age: getEra(state.eraId).age,
     strength: Number(document.getElementById("strength").value),
-    grain: Number(document.getElementById("grain").value),
+    softness: Number(document.getElementById("softness").value),
     glow: Number(document.getElementById("glow").value),
     chromaticAberration: Number(document.getElementById("chromaticAberration").value),
     lightLeaks: Number(document.getElementById("lightLeaks").value)
@@ -164,7 +162,6 @@ function applyEraByIndex(index) {
   const era = ERAS[index];
   if (!era) return;
   state.eraId = era.id;
-  state.grainStyle = era.grainStyle;
   state.dyeShiftStrength = era.dyeShiftStrength;
   eraVal.textContent = era.name;
   eraTicks.querySelectorAll("span").forEach((tick, i) => {

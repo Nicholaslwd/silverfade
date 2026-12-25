@@ -15,7 +15,9 @@
 //   6. age fade: uniform baseline (paper yellowing + contrast/saturation
 //      loss) always applied, plus a decade-scaled cyan-fades-first
 //      red-up/green-blue-down asymmetry on top - see ERAS in presets.js
-//   7. grain (luminance-weighted monochrome noise)
+//
+// Softness (optical/print blur) is NOT here - it's a spatial blur, not a
+// function of a pixel's own value, so it lives in effects.js instead.
 
 import { compileProfile, applySaturationByHue, clampByte } from "./colorMath.js";
 
@@ -34,11 +36,10 @@ function highlightWeight(lum01, edge) {
   return w < 0 ? 0 : w > 1 ? 1 : w;
 }
 
-export function applyColorPass(imageData, { profile, strength, grainAmount, grainStyle, ageAmount, dyeShiftStrength = 0 }) {
+export function applyColorPass(imageData, { profile, strength, ageAmount, dyeShiftStrength = 0 }) {
   const { data } = imageData;
   const { lut, hueLUT } = compileProfile(profile);
   const strengthF = strength / 100;
-  const grainF = grainAmount / 100;
   const ageF = ageAmount / 100;
   const satBase = profile.satBase;
   const monochrome = profile.monochrome;
@@ -112,25 +113,6 @@ export function applyColorPass(imageData, { profile, strength, grainAmount, grai
         r += 24 * dye * (1 - r / 255);
         g -= 18 * dye * (g / 255);
         b -= 12 * dye * (b / 255);
-      }
-    }
-
-    if (grainF > 0) {
-      if (grainStyle === "digital") {
-        // CCD/early-digicam noise: independent per-channel, roughly uniform
-        // across tones (slightly stronger in shadows), unlike organic grain.
-        const lum01 = (r + g + b) / (3 * 255);
-        const weight = 1 - lum01 * 0.5;
-        r += (Math.random() - 0.5) * 2 * 30 * grainF * weight;
-        g += (Math.random() - 0.5) * 2 * 30 * grainF * weight;
-        b += (Math.random() - 0.5) * 2 * 30 * grainF * weight;
-      } else {
-        const lum01 = (r + g + b) / (3 * 255);
-        const weight = 4 * lum01 * (1 - lum01);
-        const noise = (Math.random() - 0.5) * 2 * 34 * grainF * weight;
-        r += noise;
-        g += noise;
-        b += noise;
       }
     }
 
