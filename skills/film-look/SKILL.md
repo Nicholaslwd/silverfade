@@ -1,6 +1,6 @@
 ---
 name: film-look
-description: Use when adding, tuning, or debugging a film/lens look (Silver Film or Ficoh profile), the decade Era slider (70s/80s/90s/00s), or a creative effect (softness/blur, glow, chromatic aberration, light leaks) in the Silverfade app. Covers the data shape for profiles and eras, where each effect lives, and the reasoning behind the color pipeline so changes stay consistent with the rest of the app.
+description: Use when adding, tuning, or debugging a film/lens look (Silver Film, Ficoh or Rangefinder profile), the Era slider (70s/80s/90s/00s/Now), or a creative effect (softness/blur, glow, chromatic aberration, light leaks) in the Silverfade app. Covers the data shape for profiles and eras, where each effect lives, and the reasoning behind the color pipeline so changes stay consistent with the rest of the app.
 ---
 
 # Film look & effect authoring for Silverfade
@@ -10,7 +10,7 @@ This skill is the condensed, task-oriented version for making changes.
 
 ## Mental model
 
-A **profile** (Silver Film or Ficoh look) is a pure per-pixel color
+A **profile** (Silver Film, Ficoh or Rangefinder look) is a pure per-pixel color
 transform: tone curve → split-tone → hue-selective saturation. No profile
 code ever looks at neighboring pixels or image-wide stats — that's what
 makes it behave like a real camera LUT. All profile data lives in
@@ -44,15 +44,13 @@ assumption all profiles are calibrated against.
 ```js
 {
   id: "my-new-look",           // kebab-case, used in filenames and DOM data-id
-  brand: "Silver Film",         // or "Ficoh", or a new brand — must match a
-                                 // data-brand slug in index.html's profile-row
-                                 // divs (brand.toLowerCase().replace(/\s+/g,"-"))
-  name: "My New Look",
+  brand: "Silver Film",         // or "Ficoh", "Rangefinder", or a new brand
+  name: "My New Look",          // original, never a tweaked real camera name
   tagline: "One short descriptive line shown under the name",
   curve: [[0,0],[32,24],[96,80],[160,170],[224,230],[255,255]],
   satBase: 1.0,                 // uniform saturation multiplier
-  hueAdjust: [                  // optional, hue ranges in degrees 0-360
-    { start: 20, end: 70, mult: 0.8 }   // e.g. mute yellows/oranges
+  hues: [                       // optional: [degrees, saturation ×, hue shift °],
+    [40, 0.8, 0], [120, 1, 10], [220, 1, 0]   // blended smoothly in between
   ],
   splitTone: {                  // optional, omit entirely for no color cast
     shadowTint: [-6, 3, 6],     // added to [r,g,b] in shadows
@@ -60,13 +58,13 @@ assumption all profiles are calibrated against.
     highlightTint: [-5, 0, -4],
     highlightEdge: 0.6           // luminance where highlight weight hits 1
   },
-  monochrome: false              // true desaturates to luminance before curve output
+  monochrome: false             // true makes it grey; splitTone can then tone it
+  // mix: [0.76, 0.2, 0.04]     // monochrome only: lens filter (this one is red)
+  // channelCurves: { r, g, b } // one curve per channel, for cross-processing
 }
 ```
 
-3. If it's a new brand, add a `.profile-group` + `.profile-row[data-brand=...]`
-   block in `index.html` (copy the existing Silver Film/Ficoh markup).
-4. No other file needs to change — `app.js` builds the picker UI and
+3. No other file needs to change — `app.js` builds the picker UI and
    `pixelPass.js` reads the generic shape above for any profile.
 
 ### Tuning a curve
@@ -74,7 +72,7 @@ assumption all profiles are calibrated against.
 `curve` points are `[input 0-255, output 0-255]`, linearly interpolated into
 a 256-entry LUT, same curve applied to R, G and B. Must start at `[0,0]` and
 end at `[255,255]` (or a value just under 255 for highlight protection, e.g.
-Classic Chroma ends at `[255,246]` to model a soft highlight rolloff).
+Newsstand Chrome ends at `[255,246]` to model a soft highlight rolloff).
 General shapes:
 - **S-curve (more contrast/punch)**: push shadow points down, highlight
   points up relative to identity.
@@ -88,6 +86,8 @@ General shapes:
 
 - `shadowEdge`/`highlightEdge` are luminance (0–1) thresholds, not pixel
   values — weight is 1 at the extreme and falls off linearly to the edge.
+- Use `hues` for new profiles. `hueAdjust` is kept for Newsstand Chrome and
+  Positivo; its hard range edges can show as steps in smooth gradients.
 - `hueAdjust` ranges can wrap past 360 (e.g. `{start:340,end:20,...}` covers
   reds across the 0° boundary) — see `inHueRange` in `colorMath.js`.
 - Keep `satBase` and `hueAdjust` multipliers conservative (0.7–1.3-ish) —
@@ -96,9 +96,9 @@ General shapes:
 
 ## Adding or tuning an Era
 
-Era is a single discrete slider in the UI (`#era`, min 0 / max 3 / step 1 -
+Era is a single discrete slider in the UI (`#era`, min 0 / max 4 / step 1 -
 not buttons, and there's no separate "Age" slider anymore; Era replaced
-it). Each of the 4 stops is one entry in the `ERAS` array in
+it). Each of the 5 stops is one entry in the `ERAS` array in
 `web/js/presets.js`, modeling how a *physical print* from that decade has
 chemically aged by now — not what camera/film stock was popular then
 (that's Profile's job). An era entry is just:
@@ -147,11 +147,8 @@ change them back toward "70s=mild/even, 80s=strongest" without re-deriving
 from sources; that was the original (wrong) assumption. See `notes/spec.md`
 for the citations.
 
-To add an era (e.g. a 5th decade), add an entry to `ERAS` — `app.js`'s
-`buildEraTicks()` renders its tick label automatically, and the slider's
-`max` attribute in `index.html` needs to go from `3` to `4` (or
-`ERAS.length - 1`, if you'd rather compute it in `app.js` than hardcode it
-in markup - either is fine, just keep them in sync).
+To add an era, add an entry to `ERAS` and raise the slider's `max` in
+`index.html`. The default is `DEFAULT_ERA_INDEX` in `presets.js`.
 
 ## Adding or tuning an effect
 

@@ -51,7 +51,8 @@ export function render(sourceCanvas, destCanvas, settings) {
     profile: settings.profile,
     strength: settings.strength,
     ageAmount: settings.age,
-    dyeShiftStrength: settings.dyeShiftStrength
+    dyeShiftStrength: settings.dyeShiftStrength,
+    levels: settings.levels
   });
   pctx.putImageData(imageData, 0, 0);
 

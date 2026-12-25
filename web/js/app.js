@@ -1,12 +1,12 @@
-import { PROFILES, getProfile, ERAS, getEra } from "./presets.js";
+import { PROFILES, getProfile, ERAS, DEFAULT_ERA_INDEX, getEra } from "./presets.js";
 import { decodePhoto, fitCanvasToPixelBudget } from "./canvas.js";
+import { createLevelsControl } from "./levels.js";
 import { renderExport, renderPreview } from "./renderer.js";
 
 // Editing uses a small copy so each change shows quickly. Save renders again
 // from the original file at full size (see exportPhoto.js).
 const PREVIEW_MAX_PIXELS = 300_000; // ~0.3MP
 const SLIDER_IDS = ["strength", "softness", "glow", "chromaticAberration", "lightLeaks"];
-const DEFAULT_ERA_INDEX = 0; // '70s - strongest fade, "on by default" philosophy
 
 const uploadSection = document.getElementById("uploadSection");
 const editorSection = document.getElementById("editorSection");
@@ -24,11 +24,17 @@ const resetBtn = document.getElementById("resetBtn");
 const newPhotoBtn = document.getElementById("newPhotoBtn");
 const saveNote = document.getElementById("saveNote");
 
+const brandTabs = document.getElementById("brandTabs");
+const profileRows = document.getElementById("profileRows");
+const currentLook = document.getElementById("currentLook");
+
 const eraSlider = document.getElementById("era");
 const eraVal = document.getElementById("eraVal");
 const eraTicks = document.getElementById("eraTicks");
 
-const DEFAULT_SLIDERS = { strength: 70, softness: 0, glow: 0, chromaticAberration: 0, lightLeaks: 0 };
+const levelsControl = createLevelsControl(document.getElementById("levels"), updatePreview);
+
+const DEFAULT_SLIDERS = { strength: 100, softness: 0, glow: 0, chromaticAberration: 0, lightLeaks: 0 };
 
 const state = {
   file: null,
@@ -69,6 +75,7 @@ function currentSettings() {
     dyeShiftStrength: state.dyeShiftStrength,
     age: getEra(state.eraId).age,
     strength: Number(document.getElementById("strength").value),
+    levels: levelsControl.get(),
     softness: Number(document.getElementById("softness").value),
     glow: Number(document.getElementById("glow").value),
     chromaticAberration: Number(document.getElementById("chromaticAberration").value),
@@ -106,29 +113,52 @@ async function loadFile(file) {
 }
 
 function buildProfilePickers() {
-  const rows = {
-    "silver-film": document.querySelector('[data-brand="silver-film"]'),
-    ficoh: document.querySelector('[data-brand="ficoh"]')
-  };
-  for (const profile of PROFILES) {
-    const slug = profile.brand.toLowerCase().replace(/\s+/g, "-");
-    const row = rows[slug];
-    if (!row) continue;
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "profile-btn";
-    btn.dataset.id = profile.id;
-    btn.innerHTML = `<span class="profile-name">${profile.name}</span><span class="profile-tagline">${profile.tagline}</span>`;
-    btn.addEventListener("click", () => selectProfile(profile.id));
-    row.appendChild(btn);
+  for (const brand of new Set(PROFILES.map((p) => p.brand))) {
+    const tab = document.createElement("button");
+    tab.type = "button";
+    tab.className = "brand-tab";
+    tab.dataset.brand = brand;
+    tab.textContent = brand;
+    tab.addEventListener("click", () => showBrand(brand));
+    brandTabs.appendChild(tab);
+
+    // One row per brand: its colour looks first, then its black and white.
+    const row = document.createElement("div");
+    row.className = "profile-row";
+    row.dataset.brand = brand;
+    const inBrand = PROFILES.filter((p) => p.brand === brand);
+    for (const profile of [...inBrand.filter((p) => !p.monochrome), ...inBrand.filter((p) => p.monochrome)]) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "profile-btn";
+      btn.dataset.id = profile.id;
+      btn.innerHTML = `<span class="profile-name">${profile.name}</span><span class="profile-tagline">${profile.tagline}</span>`;
+      btn.addEventListener("click", () => selectProfile(profile.id));
+      row.appendChild(btn);
+    }
+    profileRows.appendChild(row);
   }
   selectProfile(PROFILES[0].id);
 }
 
+function showBrand(brand) {
+  for (const tab of brandTabs.children) {
+    const active = tab.dataset.brand === brand;
+    tab.classList.toggle("active", active);
+    tab.setAttribute("aria-pressed", String(active));
+  }
+  for (const row of profileRows.children) row.hidden = row.dataset.brand !== brand;
+}
+
 function selectProfile(id) {
-  state.profileId = id;
+  const profile = getProfile(id);
+  state.profileId = profile.id;
+  currentLook.textContent = profile.name;
+  showBrand(profile.brand);
   document.querySelectorAll(".profile-btn").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.id === id);
+    const active = btn.dataset.id === id;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
   });
   updatePreview();
 }
@@ -264,10 +294,13 @@ function wireActions() {
     for (const id of SLIDER_IDS) {
       document.getElementById(id).value = String(DEFAULT_SLIDERS[id]);
     }
+    levelsControl.reset();
     eraSlider.value = String(DEFAULT_ERA_INDEX);
     applyEraByIndex(DEFAULT_ERA_INDEX);
     syncSliderOutputs();
-    selectProfile(PROFILES[0].id); // also schedules a full-res render
+    selectProfile(PROFILES[0].id); // also re-renders and shows its tab
+    // After the tab is visible: hidden rows ignore scrollLeft.
+    for (const row of profileRows.children) row.scrollLeft = 0;
   });
 
   newPhotoBtn.addEventListener("click", () => {

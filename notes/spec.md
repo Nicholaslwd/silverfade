@@ -78,34 +78,112 @@ it would require wide-gamut canvas APIs with poor cross-browser support.
 
 ## Profiles
 
-Two fictional brands, chosen because the real brand names aren't used:
-**Silver Film** (Fujifilm-inspired) and **Ficoh** (Ricoh GR-inspired).
-Starting with 4, to be expanded after trying these:
+57 profiles in three groups, named so the real brand names aren't used:
+**Silver Film** (Fujifilm-inspired, 21), **Ficoh** (Ricoh GR-inspired, 16) and
+**Rangefinder** (Leica-inspired, 20). They cover the current Fujifilm film
+simulations, the GR III/GR IV Image Controls plus the two extra tones of the GR IV
+Monochrome, and the Leica Looks, as listed in December 2026.
 
-Profile names are deliberately a letter or word off the real camera-menu
-names they're inspired by (e.g. "Provina" not "Provia", "Positive Stock" not
-"Positive Film") — close enough to signal the intended look, distinct enough
-not to claim the proprietary name.
+Profile names are original, with a nod to the inspiration: a word that evokes
+the look, its era or its use (Newsstand Chrome for the photojournalism look).
+Never take the real camera name and change a letter or a word.
 
 | Profile | Brand | Inspired by | Character |
 |---|---|---|---|
-| Provina | Silver Film | Fuji PROVIA/Standard | Neutral baseline, mild contrast, small saturation boost |
-| Classic Chroma | Silver Film | Fuji Classic Chrome | Muted yellows/oranges, deep shadow contrast, protected/soft highlights, cool-neutral highlight cast |
-| Positive Stock | Ficoh | Ricoh GR Positive Film | Punchy slide-film S-curve, deep blacks, cooler shadows, bold saturated reds |
-| Hard Mono | Ficoh | Ricoh GR Hard Monochrome | Full desaturation to luminance, steep contrast, true crushed black point |
+| Provenance | Silver Film | Fuji PROVIA/Standard | Neutral baseline, mild contrast, small saturation boost |
+| Newsstand Chrome | Silver Film | Fuji Classic Chrome | Muted yellows/oranges, deep shadow contrast, protected/soft highlights, cool-neutral highlight cast |
+| Rainforest | Silver Film | Fuji Velvia/Vivid | High saturation and contrast, blues lean slightly purple |
+| Chiffon | Silver Film | Fuji ASTIA/Soft | Soft contrast, skin nudged toward yellow, blues kept rich |
+| True North | Silver Film | Fuji REALA ACE | Faithful colour with harder tonality than the baseline |
+| Studio Key | Silver Film | Fuji PRO Neg. Hi | Portrait colour, slightly enhanced contrast, calmer reds |
+| Studio Fill | Silver Film | Fuji PRO Neg. Std | Soft gradation, open shadows, calmer reds |
+| Drugstore Roll | Silver Film | Fuji CLASSIC Neg. | High contrast, cyan-green shadows, magenta highlights, greens toward cyan |
+| Amber Album | Silver Film | Fuji NOSTALGIC Neg. | Amber highlights, rich detailed shadows, gentle contrast |
+| Matinee | Silver Film | Fuji ETERNA/Cinema | Lowest contrast, low saturation, blues toward cyan |
+| Gunmetal | Silver Film | Fuji ETERNA Bleach Bypass | Low saturation with high contrast |
+| Blossom Season | Silver Film | Fuji FORTE CHROME (X-T6) | More saturation and contrast than Velvia, softer ends, cooler blues |
+| Silver Thread | Silver Film | Fuji ACROS | Crisp black and white with rich shadow detail |
+| Silver Thread Yellow | Silver Film | Fuji ACROS+Ye | Slightly more contrast, darker blues |
+| Silver Thread Red | Silver Film | Fuji ACROS+R | Much more contrast, very dark blues and greens |
+| Silver Thread Green | Silver Film | Fuji ACROS+G | Darker reds and skin, lighter foliage |
+| Plain Grey | Silver Film | Fuji MONOCHROME | Standard black and white, flatter than Silver Thread |
+| Plain Grey Yellow | Silver Film | Fuji MONOCHROME+Ye | Slightly more contrast, darker blues |
+| Plain Grey Red | Silver Film | Fuji MONOCHROME+R | More contrast, very dark blues |
+| Plain Grey Green | Silver Film | Fuji MONOCHROME+G | Darker reds and skin |
+| Tea Stain | Silver Film | Fuji SEPIA | Sepia toned |
+| Positivo | Ficoh | Ricoh GR Positive Film | Punchy slide-film S-curve, deep blacks, cooler shadows, bold saturated reds |
+| Hard Coal | Ficoh | Ricoh GR Hard Monochrome | Full desaturation to luminance, steep contrast, true crushed black point |
+| Pocket Daily | Ficoh | Ricoh Standard | Neutral, very slightly cool |
+| Neon Kiosk | Ficoh | Ricoh Vivid | Standard with saturation and contrast pushed |
+| Negativo | Ficoh | Ricoh Negative Film | Lifted, muted; reds toward vermilion, greens toward blue, warm highlights |
+| Tin Roof | Ficoh | Ricoh Bleach Bypass | Low saturation, high contrast |
+| Attic Box | Ficoh | Ricoh Retro | Lifted blacks, dull whites, warm highlights over cool shadows |
+| Wrong Chemistry | Ficoh | Ricoh Cross Processing | Yellow-green highlights, blue shadows, hard contrast |
+| Every Shadow | Ficoh | Ricoh HDR Tone | Compressed range with strong colour; no local contrast effect |
+| Late Show | Ficoh | Ricoh Cinema (Yellow) | Warm highlights, reds and blues still clear |
+| Subway Reel | Ficoh | Ricoh Cinema (Green) | Cool green highlights, overall cold |
+| Pavement | Ficoh | Ricoh Monotone | Standard black and white |
+| Soft Ash | Ficoh | Ricoh Soft Monotone | Lifted shadows, gentle highlights |
+| Midnight Ink | Ficoh | Ricoh Hi-Contrast B&W | Crushed blacks and blown whites; no grain |
+| Concrete | Ficoh | Ricoh Solid (GR IV Monochrome) | Harder curve than Pavement, softer than Hard Coal |
+| Gravel | Ficoh | Ricoh Grainy (GR IV Monochrome) | Nostalgic tone, held highlights and shadows; no grain |
+| House Blend | Rangefinder | Leica Standard | Balanced, slightly richer reds, calmer greens |
+| Open Window | Rangefinder | Leica Natural | Natural colour, gentle contrast |
+| Market Day | Rangefinder | Leica Vivid | Dynamic and lively, reds strongest |
+| Repertory | Rangefinder | Leica Classic | High contrast, soft saturation, warm slightly washed colour, strong reds |
+| Gallery White | Rangefinder | Leica Contemporary | Bright shadows, natural colour, subtle reddish tint |
+| Curtain Call | Rangefinder | Leica Eternal | High contrast, strong saturation, slight magenta tint |
+| Overcast | Rangefinder | Leica Chrome | Muted palette, subtle contrast |
+| Cold Linen | Rangefinder | Leica Bleach | Muted saturation, cool blue cast |
+| Golden Hour | Rangefinder | Leica Brass | Warm golden glow |
+| Harbour | Rangefinder | Leica Teal | Blue-green shades with warm highlights |
+| First Reel | Rangefinder | Leica Cine | Warm, gentle contrast, smooth highlights |
+| Clean Slate | Rangefinder | Leica Pure | Subtle contrast, clean colour, controlled highlights |
+| Saffron Road | Rangefinder | Leica Steve McCurry Artist Look | Saturated primaries, warm skin, deep shadows |
+| Morning Paper | Rangefinder | Leica Monochrome Natural | Natural, understated black and white |
+| Front Page | Rangefinder | Leica Monochrome High Contrast | Brighter highlights, harder tones |
+| Sterling | Rangefinder | Leica Silver | Undocumented: a guess from the name. Bright midtones, clean whites |
+| Blueprint | Rangefinder | Leica Blue | Cold blue toning |
+| Aubergine | Rangefinder | Leica Selenium | Selenium toning: purple-brown shadows, near-neutral highlights |
+| Old Letter | Rangefinder | Leica Sepia | Sepia toning, paler than Tea Stain |
+| Backstage | Rangefinder | Leica Greg Williams Artist Look | Tri-X style: soft contrast, off-white highlights |
 
 Each profile's exact curve points / tints / hue adjustments live in
 `web/js/presets.js` with inline comments on the data shape. These are
 *approximations* built from published descriptions, not pixel-accurate
 reproductions — treat the look, not the numbers, as the spec.
 
+Known gaps: the makers publish short descriptions, not numbers, so the direction of
+each look is researched but the amounts are our judgement. Sterling is a guess,
+because no description of Leica Silver was found. Profiles are per-pixel, so
+grain (Midnight Ink, Gravel, Backstage) and local contrast (Every Shadow) are not
+reproduced. The plain black and white looks are close to each other, as in the
+cameras.
+
+Sources: [Fujifilm film simulations](https://www.fujifilm-x.com/global/products/film-simulation/),
+[Forte Chrome](https://www.fujirumors.com/fujifilm-brings-back-fujichrome-fortia-with-new-forte-chrome-film-simulation/),
+[Ricoh GR IV](https://us.ricoh-imaging.com/products/gr-iv),
+[GR IV Monochrome](https://us.ricoh-imaging.com/products/gr-iv-monochrome),
+[Cinema Yellow/Green](https://note.com/yudai_photograph/n/n6ad9a1d97b3e?hl=en),
+[Leica Looks](https://leica-camera.com/en-int/photography/leica-looks),
+[Leica Cine and Pure](https://www.l-camera-forum.com/topic/429308-new-cinema-looks-cine-pure/),
+[list of the 20 Leica Looks](https://www.robinschimko.com/shop/p/leica-looks-for-lightroom).
+
 ## Controls
 
-- **Profile** (pick one of the four, grouped by brand) — the color science.
-- **Strength** (0–100, default 70) — blends the fully-graded pixel back
+- **Profile** — the color science. One tab per brand, each with a
+  single row that swipes sideways: that brand's colour looks, then its black and
+  white ones. Never mix brands in a row.
+- **Strength** (0–100, default 100) — blends the fully-graded pixel back
   toward the untouched original. Applies uniformly, including to monochrome
-  profiles (so a partial-strength Hard Mono intentionally lets some
+  profiles (so a partial-strength Hard Coal intentionally lets some
   original color show through — a "faded" effect, not a bug).
+- **Levels** — one tone bar with three arrows (`levels.js`). Darks sets what
+  becomes black, Highs what becomes white, and Mids which tone lands on middle
+  grey (left brightens, right darkens). Mids is stored as a fraction of the gap
+  between the other two, so moving an outer arrow keeps its balance. Applied
+  last in the pixel pass, after Strength and the Era fade, so it can bring
+  black back into a faded photo; Glow, Light Leaks and the vignette come after.
 - **Softness** (0–100, default 0) — optical/print softness: a Gaussian-like
   blur (three box passes each way, plain JS in `applySoftness`). At 100 the
   sigma is 0.13% of the photo's short side, measured from the edges of a
@@ -129,18 +207,15 @@ reproductions — treat the look, not the numbers, as the spec.
   on Save.
 - **Light Leaks** (0–100, default 0) — two fixed warm radial gradients
   (opposite corners), screen-blended.
-- **Era** — a discrete 4-stop slider (`'70s` / `'80s` / `'90s` / `00s`), not
+- **Era** — a discrete 5-stop slider (`'70s` / `'80s` / `'90s` / `00s` / `Now`), not
   a continuous 0-100 dial and not buttons. It **replaced** a plain 0-100
-  "Age" slider: there's no "off" position, the app always applies some
-  decade's fade - the only choice is which one. Moving it sets two things
+  "Age" slider: `Now` applies no fade and is the default. Moving it sets two things
   at once: `dyeShiftStrength` and a fixed fade intensity (the old "Age"
   amount) baked into that decade - see "Era: physical dye-fade model" below
   for what it means. Era is **not** "what film stock/camera was used"
   (that's Profile's job) and it does **not** touch
   Strength/Softness/Glow/Chromatic Aberration/Light Leaks - those stay
-  fully independent sliders. Defaults to `'70s` (index 0) on load and on
-  Reset - the strongest fade, continuing the "on by default, dial back if
-  unwanted" philosophy the old Age slider had. The fade itself has three
+  fully independent sliders. Defaults to `Now` on load and on Reset. The fade itself has three
   parts: a color-shift (done in the pixel pass, cheap — see "Era: physical
   dye-fade model"), a radial vignette (multiply-blended), and sparse
   deterministically-seeded dust specks (fixed seed and scaled radius, so they match in preview and save and
@@ -169,12 +244,12 @@ render on `input` - see "Resolution handling" below for what else was tried
 first.
 
 **Reset** restores the *entire* edit state, not just the sliders: Profile
-back to `PROFILES[0]` (Provina), Era back to index 0 (`'70s`), and
-Strength/Softness/Glow/Chromatic Aberration/Light Leaks to
+back to `PROFILES[0]` (Provenance), Era back to `Now`, and
+Levels and Strength/Softness/Glow/Chromatic Aberration/Light Leaks to
 `DEFAULT_SLIDERS` in `app.js`. An earlier version only reset the sliders
 and left whatever
 Profile was active, so the image still looked edited after "reset" - if
-Reset ever again stops producing `PROFILES[0]` + era index 0 + default
+Reset ever again stops producing `PROFILES[0]` + era `Now` + default
 sliders, that's this regression back.
 
 ## Era: physical dye-fade model
@@ -189,8 +264,8 @@ happens to every print regardless) aren't alternatives - real prints get
 both, just in different proportions depending on dye generation. So
 `pixelPass.js`'s age block always applies the uniform baseline when Age > 0,
 then layers the asymmetric drift on top scaled by `dyeShiftStrength` (0-1,
-part of `currentSettings()`, read from whichever of the four Era slider
-stops is selected - there's no "no era" state, see "Controls" above):
+part of `currentSettings()`, read from the selected Era stop; `Now` has Age 0, so none
+of this applies):
 
 - **Baseline (always applied)**: the *same* lift/pulldown formula applied
   identically to R, G, and B (true uniform fade - no channel gets special
@@ -364,6 +439,4 @@ the work moved, it did not shrink. Not yet measured on an iPhone.
 
 - Cropping/rotation
 - Multiple simultaneous photos / batch export
-- More than 4 profiles (add after user feedback on these — see
-  `skills/film-look/SKILL.md` for how)
 - Any server component, account system, or cloud storage

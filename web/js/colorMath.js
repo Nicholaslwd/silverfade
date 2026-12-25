@@ -20,6 +20,19 @@ export function buildToneLUT(points) {
   return lut;
 }
 
+// Levels: dark -> black, high -> white, and the mid position -> middle grey.
+// Returns null at the defaults so the pixel pass can skip it.
+export function buildLevelsLUT({ dark, mid, high }) {
+  if (dark === 0 && mid === 0.5 && high === 100) return null;
+  const lut = new Uint8ClampedArray(256);
+  const power = Math.log(0.5) / Math.log(mid);
+  for (let i = 0; i < 256; i++) {
+    const t = ((i / 255) * 100 - dark) / (high - dark);
+    lut[i] = Math.round(255 * Math.min(1, Math.max(0, t)) ** power);
+  }
+  return lut;
+}
+
 function inHueRange(h, start, end) {
   if (start <= end) return h >= start && h <= end;
   return h >= start || h <= end; // wraps through 0/360
@@ -37,10 +50,38 @@ export function buildHueSatLUT(adjustments) {
   return lut;
 }
 
+// points: [[degrees, saturationMultiplier, shiftDegrees], ...], wrapping at 360.
+function buildSmoothHueLUT(points) {
+  const sat = new Float32Array(360);
+  const shift = new Float32Array(360);
+  for (let h = 0; h < 360; h++) {
+    const after = points.findIndex((p) => p[0] > h);
+    const next = points[after === -1 ? 0 : after];
+    const prev = points[(after <= 0 ? points.length : after) - 1];
+    const span = (next[0] - prev[0] + 360) % 360 || 360;
+    const t = ((h - prev[0] + 360) % 360) / span;
+    const eased = t * t * (3 - 2 * t);
+    sat[h] = prev[1] + (next[1] - prev[1]) * eased;
+    shift[h] = prev[2] + (next[2] - prev[2]) * eased;
+  }
+  return { sat, shift };
+}
+
+export function applySmoothHues(r, g, b, satBase, hues) {
+  const [h, s, l] = rgbToHsl(r, g, b);
+  const i = Math.round(h) % 360;
+  return hslToRgb((h + hues.shift[i] + 360) % 360, Math.min(1, s * satBase * hues.sat[i]), l);
+}
+
 export function compileProfile(profile) {
   if (profile._compiled) return profile._compiled;
+  const channels = profile.channelCurves;
+  const lut = buildToneLUT(profile.curve);
   profile._compiled = {
-    lut: buildToneLUT(profile.curve),
+    lutR: channels ? buildToneLUT(channels.r) : lut,
+    lutG: channels ? buildToneLUT(channels.g) : lut,
+    lutB: channels ? buildToneLUT(channels.b) : lut,
+    hues: profile.hues ? buildSmoothHueLUT(profile.hues) : null,
     hueLUT: buildHueSatLUT(profile.hueAdjust || [])
   };
   return profile._compiled;

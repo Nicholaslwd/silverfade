@@ -28,13 +28,14 @@ web/
   js/
     presets.js         profile + era DATA only (curves, split-tone, saturation, dyeShiftStrength) — no logic
     colorMath.js        generic color math: LUT builders, fast hue-sat scale, seeded RNG
-    pixelPass.js        the one per-pixel pass: normalize → profile → strength → age-fade
+    pixelPass.js        the one per-pixel pass: normalize → profile → strength → age-fade → levels
     effects.js           spatial/canvas-level effects: chromatic aberration, softness (blur), glow, light leaks, age vignette+dust
     pipeline.js          orchestrates pixelPass + effects, used for both live preview and full-res export
     canvas.js            canvas helpers that work on the page and in workers
     exportPhoto.js       full-size render + JPEG encode for Save
     renderWorker.js      worker entry point: runs preview renders and exports
     renderer.js          page side: sends work to the workers, falls back to the page
+    levels.js            the three-arrow Levels control
     app.js               DOM wiring only: upload, profile buttons, sliders, compare drag, save
 ```
 
@@ -47,10 +48,10 @@ only touch `presets.js` (data) or `effects.js`/`pixelPass.js` (math) — not
 - **Profiles are per-pixel, context-independent transforms** — a tone curve
   + split-tone + hue-selective saturation, exactly like a camera LUT. No
   histogram matching, no scene-adaptive logic. See spec for why.
-- **No real Fuji/Ricoh data exists publicly** — profiles are built from
+- **No real Fuji/Ricoh/Leica data exists publicly** — profiles are built from
   documented *behavioral* descriptions (forum curve-dissection, published
   slider deltas), not actual extracted LUTs. They're approximations, named
-  under original brands ("Silver Film", "Ficoh") rather than claiming to be
+  under original brands ("Silver Film", "Ficoh", "Rangefinder") rather than claiming to be
   the real thing.
 - **Input is assumed to be an iPhone photo**, which already has Apple's own
   contrast/saturation/tone-mapping baked in. A small fixed "de-punch"
@@ -60,8 +61,7 @@ only touch `presets.js` (data) or `effects.js`/`pixelPass.js` (math) — not
   color matching (that would need calibration data that isn't public) — it's
   an honest, generic flatten-then-grade step.
 - **Strength blends the whole profile result** (color pass) back toward the
-  original per pixel, including for monochrome profiles — so "Hard
-  Monochrome" at partial strength intentionally lets some original color
+  original per pixel, including for monochrome profiles — so "Hard Coal" at partial strength intentionally lets some original color
   bleed back through. That's expected, not a bug.
 - **Resolution budget is in total pixel count, not longest-edge**
   (`fitCanvasToPixelBudget` in `app.js`) — bounds actual processing cost
@@ -119,9 +119,9 @@ only touch `presets.js` (data) or `effects.js`/`pixelPass.js` (math) — not
   `hidden` attribute) and must not have a `capture` attribute — both are
   real WebKit/iOS gotchas that broke picking an existing photo from the
   library. See `notes/spec.md` "Upload" before touching the upload markup.
-- **Era is a discrete 4-stop slider, not buttons, and there's no plain
-  "Age" slider anymore.** `ERAS` in `presets.js` has 4 entries (`'70s`
-  index 0 through `00s` index 3); moving the slider picks an index and sets
+- **Era is a discrete 5-stop slider, not buttons, and there's no plain
+  "Age" slider anymore.** `ERAS` in `presets.js` runs from `'70s` to `00s`,
+  then `Now` (no fade, the default); moving the slider picks an index and sets
   exactly two things from that era: `dyeShiftStrength` and a fixed
   fade-intensity (`age`, read by `pixelPass.js` the same as the old Age
   slider value). It deliberately does **not** touch
@@ -159,14 +159,12 @@ only touch `presets.js` (data) or `effects.js`/`pixelPass.js` (math) — not
   reasoning. Don't collapse the baseline and dye-shift into one blended
   formula; they're separate real mechanisms.
 - **Reset must restore the whole state, not just sliders** — including
-  Profile back to `PROFILES[0]` and Era back to index 0. It regressed to
+  Profile back to `PROFILES[0]` and Era back to `Now`. It regressed to
   sliders-only once already (image still looked edited after "reset"
   because the active Profile never changed); see `notes/spec.md` "Controls"
   for the exact contract.
-- **Era defaults to index 0 (`'70s`, the strongest fade), not "off"** —
-  continuing the same "on by default, dial back if unwanted" philosophy the
-  old Age-defaults-to-100 decision had. There's no slider position that
-  disables the fade entirely; picking a decade is the only choice available.
+- **Defaults: Strength 100, Era `Now` (no fade)** — product decisions. The
+  decade fades are opt-in.
 
 ## Adding a profile or effect
 

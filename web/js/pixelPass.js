@@ -15,11 +15,12 @@
 //   6. age fade: uniform baseline (paper yellowing + contrast/saturation
 //      loss) always applied, plus a decade-scaled cyan-fades-first
 //      red-up/green-blue-down asymmetry on top - see ERAS in presets.js
+//   7. levels (darks/mids/highs), last so it adjusts the finished tones
 //
 // Softness (optical/print blur) is NOT here - it's a spatial blur, not a
 // function of a pixel's own value, so it lives in effects.js instead.
 
-import { compileProfile, applySaturationByHue, clampByte } from "./colorMath.js";
+import { buildLevelsLUT, compileProfile, applySaturationByHue, applySmoothHues, clampByte } from "./colorMath.js";
 
 const NORMALIZE_PULL = 0.06; // fixed, mild - see rationale above
 const NORMALIZE_SAT = 0.94;
@@ -36,13 +37,15 @@ function highlightWeight(lum01, edge) {
   return w < 0 ? 0 : w > 1 ? 1 : w;
 }
 
-export function applyColorPass(imageData, { profile, strength, ageAmount, dyeShiftStrength = 0 }) {
+export function applyColorPass(imageData, { profile, strength, ageAmount, dyeShiftStrength = 0, levels }) {
   const { data } = imageData;
-  const { lut, hueLUT } = compileProfile(profile);
+  const { lutR, lutG, lutB, hueLUT, hues } = compileProfile(profile);
+  const levelsLUT = levels ? buildLevelsLUT(levels) : null;
   const strengthF = strength / 100;
   const ageF = ageAmount / 100;
   const satBase = profile.satBase;
   const monochrome = profile.monochrome;
+  const [mixR, mixG, mixB] = profile.mix || [0.299, 0.587, 0.114];
   const split = profile.splitTone;
 
   for (let i = 0; i < data.length; i += 4) {
@@ -54,12 +57,12 @@ export function applyColorPass(imageData, { profile, strength, ageAmount, dyeShi
     let g = g0 + (128 - g0) * NORMALIZE_PULL;
     let b = b0 + (128 - b0) * NORMALIZE_PULL;
 
-    r = lut[clampByte(r)];
-    g = lut[clampByte(g)];
-    b = lut[clampByte(b)];
+    r = lutR[clampByte(r)];
+    g = lutG[clampByte(g)];
+    b = lutB[clampByte(b)];
 
     if (monochrome) {
-      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const lum = mixR * r + mixG * g + mixB * b;
       r = g = b = lum;
     }
 
@@ -72,7 +75,9 @@ export function applyColorPass(imageData, { profile, strength, ageAmount, dyeShi
       b += split.shadowTint[2] * sw + split.highlightTint[2] * hw;
     }
 
-    if (!monochrome) {
+    if (hues) {
+      [r, g, b] = applySmoothHues(clampByte(r), clampByte(g), clampByte(b), satBase * NORMALIZE_SAT, hues);
+    } else if (!monochrome) {
       [r, g, b] = applySaturationByHue(
         clampByte(r),
         clampByte(g),
@@ -116,9 +121,12 @@ export function applyColorPass(imageData, { profile, strength, ageAmount, dyeShi
       }
     }
 
-    data[i] = clampByte(r);
-    data[i + 1] = clampByte(g);
-    data[i + 2] = clampByte(b);
+    r = clampByte(r);
+    g = clampByte(g);
+    b = clampByte(b);
+    data[i] = levelsLUT ? levelsLUT[r] : r;
+    data[i + 1] = levelsLUT ? levelsLUT[g] : g;
+    data[i + 2] = levelsLUT ? levelsLUT[b] : b;
   }
 
   return imageData;
