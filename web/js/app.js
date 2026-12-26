@@ -1,5 +1,6 @@
 import { PROFILES, getProfile, ERAS, DEFAULT_ERA_INDEX, getEra } from "./presets.js";
 import { decodePhoto, fitCanvasToPixelBudget } from "./canvas.js";
+import { deliverPhoto } from "./deliverPhoto.js";
 import { createLevelsControl } from "./levels.js";
 import { renderExport, renderPreview } from "./renderer.js";
 
@@ -273,15 +274,8 @@ function wireActions() {
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
     const filename = `silverfade-${state.profileId}-${stamp}.jpg`;
     try {
-      const url = URL.createObjectURL(await renderExport(state.file, currentSettings()));
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
-      saveNote.textContent = "Saved to your downloads.";
+      const blob = await renderExport(state.file, currentSettings());
+      saveNote.textContent = await deliverPhoto(blob, filename);
     } catch (err) {
       console.error(err);
       saveNote.textContent = "Could not save photo - please try again.";

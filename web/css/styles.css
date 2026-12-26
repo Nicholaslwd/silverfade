@@ -316,6 +316,30 @@ input[type="range"]::-moz-range-thumb {
   color: var(--text-dim);
 }
 
+/* Finished photo, shown on phones */
+.photo-dialog {
+  width: calc(100vw - 2rem);
+  max-width: 560px;
+  max-height: calc(100dvh - 2rem);
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--text);
+}
+.photo-dialog::backdrop { background: rgba(0, 0, 0, 0.75); }
+.photo-dialog p { outline: none; margin: 0 0 0.75rem; text-align: center; font-weight: 600; }
+.photo-dialog img {
+  display: block;
+  max-width: 100%;
+  max-height: 60dvh;
+  margin: 0 auto;
+  border-radius: 8px;
+  -webkit-touch-callout: default;
+}
+.photo-dialog .actions { margin-top: 1rem; }
+.btn[hidden] { display: none; }
+
 .app-footer {
   text-align: center;
   color: var(--text-dim);

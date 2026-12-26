@@ -384,6 +384,12 @@ photo's aspect ratio (`fitCanvasToPixelBudget` in `app.js`):
   "original resolution" and "under 16MP" are the same file. Only very-high-
   resolution captures (ProRAW/48MP mode) get scaled down, proportionally,
   to fit - see the Playwright-verified numbers in `CLAUDE.md`.
+- **Where the photo goes** (`deliverPhoto.js`): phones should end up in Photos,
+  which a web page can't write to directly. On https the share sheet opens
+  ("Save Image"). On plain http, such as the Mac's Wi-Fi address,
+  `navigator.share` does not exist, so the photo is shown to touch and hold.
+  If Safari refuses to share because the render outlasted the tap, the same
+  screen offers a fresh Save to Photos button. Computers download the file.
 - EXIF orientation is handled via `createImageBitmap(file, { imageOrientation:
   "from-image" })`, so portrait photos taken on an iPhone come in upright.
 

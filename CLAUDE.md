@@ -36,6 +36,7 @@ web/
     renderWorker.js      worker entry point: runs preview renders and exports
     renderer.js          page side: sends work to the workers, falls back to the page
     levels.js            the three-arrow Levels control
+    deliverPhoto.js      share sheet / touch-and-hold on phones, download on computers
     app.js               DOM wiring only: upload, profile buttons, sliders, compare drag, save
 ```
 
