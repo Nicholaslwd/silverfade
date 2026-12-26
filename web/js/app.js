@@ -8,7 +8,7 @@ import { renderExport, renderPreview } from "./renderer.js";
 // Editing uses a small copy so each change shows quickly. Save renders again
 // from the original file at full size (see exportPhoto.js).
 const PREVIEW_MAX_PIXELS = 300_000; // ~0.3MP
-const SLIDER_IDS = ["strength", "softness", "glow", "chromaticAberration", "lightLeaks"];
+const SLIDER_IDS = ["strength", "saturation", "softness", "glow", "chromaticAberration", "lightLeaks"];
 
 const uploadSection = document.getElementById("uploadSection");
 const editorSection = document.getElementById("editorSection");
@@ -38,7 +38,7 @@ const eraTicks = document.getElementById("eraTicks");
 
 const levelsControl = createLevelsControl(document.getElementById("levels"), updatePreview);
 
-const DEFAULT_SLIDERS = { strength: 100, softness: 0, glow: 0, chromaticAberration: 0, lightLeaks: 0 };
+const DEFAULT_SLIDERS = { strength: 100, saturation: 0, softness: 0, glow: 0, chromaticAberration: 0, lightLeaks: 0 };
 
 const state = {
   file: null,
@@ -80,6 +80,7 @@ function currentSettings() {
     dyeShiftStrength: state.dyeShiftStrength,
     age: getEra(state.eraId).age,
     strength: Number(document.getElementById("strength").value),
+    saturation: Number(document.getElementById("saturation").value),
     levels: levelsControl.get(),
     softness: Number(document.getElementById("softness").value),
     glow: Number(document.getElementById("glow").value),
@@ -165,6 +166,7 @@ function selectProfile(id) {
   currentLook.textContent = profile.name;
   currentTagline.textContent = profile.tagline;
   showBrand(profile.brand);
+  document.getElementById("saturation").disabled = !!profile.monochrome;
   document.querySelectorAll(".profile-btn").forEach((btn) => {
     const active = btn.dataset.id === id;
     btn.classList.toggle("active", active);

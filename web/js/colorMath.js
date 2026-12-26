@@ -1,23 +1,26 @@
 // Generic color-math helpers + profile compilation (tone curve / hue-sat LUTs).
 // No knowledge of specific profiles lives here.
 
-export function buildToneLUT(points) {
-  const lut = new Uint8ClampedArray(256);
-  for (let i = 0; i < 256; i++) {
-    let p0 = points[0];
-    let p1 = points[points.length - 1];
-    for (let j = 0; j < points.length - 1; j++) {
-      if (i >= points[j][0] && i <= points[j + 1][0]) {
-        p0 = points[j];
-        p1 = points[j + 1];
-        break;
-      }
-    }
-    const span = p1[0] - p0[0];
-    const t = span === 0 ? 0 : (i - p0[0]) / span;
-    lut[i] = Math.round(p0[1] + t * (p1[1] - p0[1]));
-  }
-  return lut;
+// Value of a curve made of [input, output] points, with straight lines between.
+function curveAt(points, x) {
+  let i = 0;
+  while (i < points.length - 2 && x > points[i + 1][0]) i++;
+  const [x0, y0] = points[i];
+  const [x1, y1] = points[i + 1];
+  return y0 + ((x - x0) / (x1 - x0)) * (y1 - y0);
+}
+
+// Phone photos have pure black, neutral white and very strong colour. This base
+// brings them close to a color print before a look is applied: lifted, slightly
+// cool blacks and cream whites. Measured from real prints; see notes/spec.md.
+const FILM_BASE = {
+  r: [[0, 14], [32, 39], [96, 97], [160, 159], [224, 220], [255, 243]],
+  g: [[0, 13], [32, 38], [96, 97], [160, 159], [224, 219], [255, 241]],
+  b: [[0, 19], [32, 43], [96, 98], [160, 156], [224, 211], [255, 230]]
+};
+
+function buildToneLUT(base, curve) {
+  return Uint8ClampedArray.from({ length: 256 }, (_, i) => curveAt(curve, curveAt(base, i)));
 }
 
 // Levels: dark -> black, high -> white, and the mid position -> middle grey.
@@ -29,23 +32,6 @@ export function buildLevelsLUT({ dark, mid, high }) {
   for (let i = 0; i < 256; i++) {
     const t = ((i / 255) * 100 - dark) / (high - dark);
     lut[i] = Math.round(255 * Math.min(1, Math.max(0, t)) ** power);
-  }
-  return lut;
-}
-
-function inHueRange(h, start, end) {
-  if (start <= end) return h >= start && h <= end;
-  return h >= start || h <= end; // wraps through 0/360
-}
-
-export function buildHueSatLUT(adjustments) {
-  const lut = new Float32Array(360);
-  for (let h = 0; h < 360; h++) {
-    let mult = 1;
-    for (const a of adjustments) {
-      if (inHueRange(h, a.start, a.end)) mult *= a.mult;
-    }
-    lut[h] = mult;
   }
   return lut;
 }
@@ -75,14 +61,11 @@ export function applySmoothHues(r, g, b, satBase, hues) {
 
 export function compileProfile(profile) {
   if (profile._compiled) return profile._compiled;
-  const channels = profile.channelCurves;
-  const lut = buildToneLUT(profile.curve);
   profile._compiled = {
-    lutR: channels ? buildToneLUT(channels.r) : lut,
-    lutG: channels ? buildToneLUT(channels.g) : lut,
-    lutB: channels ? buildToneLUT(channels.b) : lut,
+    lutR: buildToneLUT(FILM_BASE.r, profile.curve),
+    lutG: buildToneLUT(FILM_BASE.g, profile.curve),
+    lutB: buildToneLUT(FILM_BASE.b, profile.curve),
     hues: profile.hues ? buildSmoothHueLUT(profile.hues) : null,
-    hueLUT: buildHueSatLUT(profile.hueAdjust || [])
   };
   return profile._compiled;
 }
@@ -135,26 +118,10 @@ export function hslToRgb(h, s, l) {
   return [(r + m) * 255, (g + m) * 255, (b + m) * 255];
 }
 
-// Fast hue-selective saturation scale, used in the hot per-pixel loop instead
-// of a full rgbToHsl -> hslToRgb round trip. Scaling HSL saturation by a
-// factor m at fixed lightness is equivalent to scaling each channel's
-// distance from L=(max+min)/2 by m - so this skips the 0-1 normalization and
-// the hslToRgb branch chain entirely, while still needing `hue` to look up
-// the profile's hueLUT multiplier.
-export function applySaturationByHue(r, g, b, satBase, hueLUT) {
-  const max = r > g ? (r > b ? r : b) : g > b ? g : b;
-  const min = r < g ? (r < b ? r : b) : g < b ? g : b;
-  if (max === min) return [r, g, b];
-  const delta = max - min;
-  let hue;
-  if (max === r) hue = ((g - b) / delta) % 6;
-  else if (max === g) hue = (b - r) / delta + 2;
-  else hue = (r - g) / delta + 4;
-  hue *= 60;
-  if (hue < 0) hue += 360;
-  const mult = satBase * hueLUT[Math.round(hue) % 360];
-  const l = (max + min) / 2;
-  return [l + (r - l) * mult, l + (g - l) * mult, l + (b - l) * mult];
+// Scales saturation at fixed lightness, for looks that treat every hue alike.
+export function applySaturation(r, g, b, amount) {
+  const l = (Math.max(r, g, b) + Math.min(r, g, b)) / 2;
+  return [l + (r - l) * amount, l + (g - l) * amount, l + (b - l) * amount];
 }
 
 export function clampByte(v) {

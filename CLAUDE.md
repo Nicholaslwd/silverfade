@@ -30,7 +30,7 @@ web/
   js/
     presets.js         profile + era DATA only (curves, split-tone, saturation, dyeShiftStrength) — no logic
     colorMath.js        generic color math: LUT builders, fast hue-sat scale, seeded RNG
-    pixelPass.js        the one per-pixel pass: normalize → profile → strength → age-fade → levels
+    pixelPass.js        the one per-pixel pass: film base → profile → strength → age-fade → levels
     effects.js           spatial/canvas-level effects: chromatic aberration, softness (blur), glow, light leaks, age vignette+dust
     pipeline.js          orchestrates pixelPass + effects, used for both live preview and full-res export
     canvas.js            canvas helpers that work on the page and in workers
@@ -55,13 +55,11 @@ only touch `presets.js` (data) or `effects.js`/`pixelPass.js` (math) — not
   histogram matching, no scene-adaptive logic. See spec for why.
 - **Keep company names out** — no camera, film or paper brands, or their product and
   profile names, in code, notes or UI. Describe what a look does instead.
-- **Input is assumed to be an iPhone photo**, which already has the phone's own
-  contrast/saturation/tone-mapping baked in. A small fixed "de-punch"
-  normalize step runs before every profile to pull the image back toward
-  neutral first, so contrast and saturation don't double up. The profiles are
-  tuned with this step in place.
+- **Every look starts from the film base** (`FILM_BASE`, `DYE_LIMIT`), which moves a
+  phone photo toward a real color print. Judge and tune looks on phone photos, not
+  on scans of prints. See `notes/spec.md` "The film base".
 - **Strength blends the whole profile result** (color pass) back toward the
-  original per pixel, including for monochrome profiles — so "Hard Coal" at partial strength intentionally lets some original color
+  original per pixel, including for monochrome profiles — so "Red B&W" at partial strength intentionally lets some original color
   bleed back through. That's expected, not a bug.
 - **Resolution budget is in total pixel count, not longest-edge**
   (`fitCanvasToPixelBudget` in `app.js`) — bounds actual processing cost
@@ -132,7 +130,7 @@ only touch `presets.js` (data) or `effects.js`/`pixelPass.js` (math) — not
   exactly two things from that era: `dyeShiftStrength` and a fixed
   fade-intensity (`age`, read by `pixelPass.js` the same as the old Age
   slider value). It deliberately does **not** touch
-  Strength/Softness/Glow/Chromatic Aberration/Light Leaks - those are
+  Strength/Saturation/Softness/Glow/Chromatic Aberration/Light Leaks - those are
   independent sliders. An earlier version had Era as 4 buttons that bundled
   *all six* sliders per decade (and also carried a `grainStyle` field, since
   removed along with Grain); that fought with wanting to dial in your own

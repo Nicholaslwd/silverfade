@@ -7,15 +7,12 @@
 // splitTone: optional { shadowTint:[r,g,b], shadowEdge, highlightTint:[r,g,b], highlightEdge }
 //   shadowEdge/highlightEdge are 0-1 luminance thresholds for the tint falloff.
 // satBase: uniform saturation multiplier applied after the curve.
-// hueAdjust: optional [{ start, end, mult }] hue-range (degrees, 0-360, may
-//   wrap e.g. start:340,end:20) saturation multipliers layered on satBase.
 // monochrome: if true, the pixel becomes grey after the curve, before splitTone,
 //   so splitTone can tone it (sepia, selenium).
-// Optional, used by the newer profiles:
+// Optional:
 // hues: [[degrees, saturationMultiplier, hueShiftDegrees], ...] sorted by degrees
-//   and blended smoothly between points. Prefer this over hueAdjust, whose hard
-//   range edges can show as visible steps in smooth gradients.
-// channelCurves: { r, g, b } replaces `curve` with one curve per channel.
+//   and blended smoothly between points. Skin sits around 15-35 degrees: keep its
+//   multiplier below 1 in vivid looks, or faces turn orange.
 // mix: [r, g, b] grey weights for monochrome, for a colored lens filter effect.
 
 export const PROFILES = [
@@ -26,7 +23,6 @@ export const PROFILES = [
     tagline: "Neutral, balanced baseline",
     curve: [[0, 0], [32, 30], [96, 100], [160, 164], [224, 226], [255, 255]],
     satBase: 1.08,
-    hueAdjust: [],
     splitTone: null,
     monochrome: false
   },
@@ -37,13 +33,7 @@ export const PROFILES = [
     tagline: "Muted, deep-shadow documentary look",
     curve: [[0, 0], [32, 22], [96, 84], [160, 150], [208, 196], [255, 246]],
     satBase: 0.92,
-    hueAdjust: [
-      { start: 20, end: 70, mult: 0.72 },
-      { start: 0, end: 20, mult: 0.85 },
-      { start: 330, end: 360, mult: 0.85 },
-      { start: 80, end: 170, mult: 0.85 },
-      { start: 180, end: 260, mult: 0.97 }
-    ],
+    hues: [[10, 0.85, 0], [45, 0.72, 0], [125, 0.85, 0], [220, 0.97, 0], [285, 1, 0], [345, 0.85, 0]],
     splitTone: {
       shadowTint: [-6, 3, 6],
       shadowEdge: 0.4,
@@ -59,7 +49,7 @@ export const PROFILES = [
     tagline: "Vivid colour for landscapes",
     curve: [[0, 0], [32, 20], [96, 88], [160, 174], [224, 238], [255, 255]],
     satBase: 1.38,
-    hues: [[30, 0.95, 0], [120, 1.1, 0], [220, 1.1, 4]],
+    hues: [[0, 1, 0], [25, 0.8, 0], [60, 0.98, 0], [120, 1.1, 0], [220, 1.08, 4]],
     splitTone: { shadowTint: [0, -2, 3], shadowEdge: 0.35, highlightTint: [0, 0, 0], highlightEdge: 0.65 }
   },
   {
@@ -87,15 +77,6 @@ export const PROFILES = [
     curve: [[0, 0], [32, 26], [96, 94], [160, 164], [224, 226], [255, 250]],
     satBase: 0.92,
     hues: [[15, 0.88, 0], [90, 1, 0], [330, 0.95, 0]]
-  },
-  {
-    id: "studio-fill",
-    brand: "Silver Film",
-    name: "Studio Fill",
-    tagline: "Portrait, soft and open",
-    curve: [[0, 6], [32, 40], [96, 102], [160, 160], [224, 216], [255, 244]],
-    satBase: 0.88,
-    hues: [[15, 0.86, 0], [90, 1, 0], [330, 0.95, 0]]
   },
   {
     id: "drugstore-roll",
@@ -127,24 +108,6 @@ export const PROFILES = [
     hues: [[120, 0.95, 0], [220, 0.95, -6]]
   },
   {
-    id: "gunmetal",
-    brand: "Silver Film",
-    name: "Gunmetal",
-    tagline: "Gritty, nearly drained",
-    curve: [[0, 0], [32, 16], [96, 82], [160, 170], [224, 238], [255, 255]],
-    satBase: 0.38,
-    splitTone: { shadowTint: [-2, 0, 3], shadowEdge: 0.45, highlightTint: [0, 0, 0], highlightEdge: 0.6 }
-  },
-  {
-    id: "blossom-season",
-    brand: "Silver Film",
-    name: "Blossom Season",
-    tagline: "Maximum colour, clean blues",
-    curve: [[0, 0], [32, 18], [96, 88], [160, 180], [224, 240], [255, 252]],
-    satBase: 1.55,
-    hues: [[0, 1.05, 0], [215, 1.1, -5], [330, 1.15, 0]]
-  },
-  {
     id: "silver-thread",
     brand: "Silver Film",
     name: "Silver Thread",
@@ -154,105 +117,13 @@ export const PROFILES = [
     mix: [0.31, 0.59, 0.1]
   },
   {
-    id: "silver-thread-yellow",
-    brand: "Silver Film",
-    name: "Silver Thread Yellow",
-    tagline: "Yellow filter: darker sky",
-    curve: [[0, 0], [32, 23], [96, 89], [160, 168], [224, 233], [255, 255]],
-    monochrome: true,
-    mix: [0.42, 0.53, 0.05]
-  },
-  {
-    id: "silver-thread-red",
-    brand: "Silver Film",
-    name: "Silver Thread Red",
-    tagline: "Red filter: dramatic sky",
-    curve: [[0, 0], [32, 20], [96, 85], [160, 170], [224, 235], [255, 255]],
-    monochrome: true,
-    mix: [0.76, 0.2, 0.04]
-  },
-  {
-    id: "silver-thread-green",
-    brand: "Silver Film",
-    name: "Silver Thread Green",
-    tagline: "Green filter: fuller skin",
-    curve: [[0, 0], [32, 25], [96, 91], [160, 167], [224, 232], [255, 255]],
-    monochrome: true,
-    mix: [0.14, 0.76, 0.1]
-  },
-  {
-    id: "plain-grey",
-    brand: "Silver Film",
-    name: "Plain Grey",
-    tagline: "Even, neutral black & white",
-    curve: [[0, 2], [32, 31], [96, 96], [160, 161], [224, 223], [255, 252]],
-    monochrome: true
-  },
-  {
-    id: "plain-grey-yellow",
-    brand: "Silver Film",
-    name: "Plain Grey Yellow",
-    tagline: "Yellow filter: darker sky",
-    curve: [[0, 1], [32, 29], [96, 94], [160, 162], [224, 224], [255, 253]],
-    monochrome: true,
-    mix: [0.42, 0.53, 0.05]
-  },
-  {
-    id: "plain-grey-red",
-    brand: "Silver Film",
-    name: "Plain Grey Red",
-    tagline: "Red filter: dramatic sky",
-    curve: [[0, 0], [32, 26], [96, 91], [160, 165], [224, 227], [255, 254]],
-    monochrome: true,
-    mix: [0.76, 0.2, 0.04]
-  },
-  {
-    id: "plain-grey-green",
-    brand: "Silver Film",
-    name: "Plain Grey Green",
-    tagline: "Green filter: fuller skin",
-    curve: [[0, 2], [32, 31], [96, 96], [160, 161], [224, 223], [255, 252]],
-    monochrome: true,
-    mix: [0.14, 0.76, 0.1]
-  },
-  {
-    id: "tea-stain",
-    brand: "Silver Film",
-    name: "Tea Stain",
-    tagline: "Warm brown print",
-    curve: [[0, 2], [32, 31], [96, 96], [160, 161], [224, 223], [255, 252]],
-    monochrome: true,
-    splitTone: { shadowTint: [16, 4, -10], shadowEdge: 1, highlightTint: [8, -2, -28], highlightEdge: 0 }
-  },
-  {
-    id: "pocket-daily",
-    brand: "Pocket",
-    name: "Pocket Daily",
-    tagline: "Clean everyday colour",
-    curve: [[0, 0], [32, 28], [96, 95], [160, 164], [224, 228], [255, 255]],
-    satBase: 1.04,
-    hues: [[120, 1, 0], [220, 1.06, -3]],
-    splitTone: { shadowTint: [-2, 0, 2], shadowEdge: 0.4, highlightTint: [0, 0, 0], highlightEdge: 0.6 }
-  },
-  {
-    id: "neon-kiosk",
-    brand: "Pocket",
-    name: "Neon Kiosk",
-    tagline: "Bright, sharp, saturated",
-    curve: [[0, 0], [32, 22], [96, 90], [160, 174], [224, 236], [255, 255]],
-    satBase: 1.32
-  },
-  {
     id: "positivo",
     brand: "Pocket",
     name: "Positivo",
     tagline: "Punchy, saturated slide-film look",
     curve: [[0, 0], [24, 8], [96, 78], [160, 184], [224, 238], [255, 255]],
     satBase: 1.25,
-    hueAdjust: [
-      { start: 340, end: 20, mult: 1.15 },
-      { start: 90, end: 260, mult: 1.08 }
-    ],
+    hues: [[0, 1.1, 0], [25, 0.86, 0], [60, 1, 0], [120, 1.08, 0], [240, 1.08, 0], [300, 1, 0]],
     splitTone: {
       shadowTint: [-4, -2, 8],
       shadowEdge: 0.35,
@@ -272,109 +143,49 @@ export const PROFILES = [
     splitTone: { shadowTint: [0, 1, 2], shadowEdge: 0.4, highlightTint: [7, 3, -8], highlightEdge: 0.5 }
   },
   {
-    id: "tin-roof",
+    id: "red-bw",
     brand: "Pocket",
-    name: "Tin Roof",
-    tagline: "Hard light, little colour",
-    curve: [[0, 0], [32, 18], [96, 86], [160, 174], [224, 242], [255, 255]],
-    satBase: 0.5,
-    splitTone: { shadowTint: [2, 1, -1], shadowEdge: 0.4, highlightTint: [2, 3, -5], highlightEdge: 0.5 }
-  },
-  {
-    id: "attic-box",
-    brand: "Pocket",
-    name: "Attic Box",
-    tagline: "Faded like an old photo",
-    curve: [[0, 22], [32, 50], [96, 104], [160, 156], [224, 206], [255, 230]],
-    satBase: 0.72,
-    splitTone: { shadowTint: [2, 2, 8], shadowEdge: 0.5, highlightTint: [12, 6, -14], highlightEdge: 0.4 }
-  },
-  {
-    id: "wrong-chemistry",
-    brand: "Pocket",
-    name: "Wrong Chemistry",
-    tagline: "Odd, cross-processed colour",
-    curve: [[0, 0], [32, 24], [96, 100], [160, 180], [224, 240], [255, 255]],
-    satBase: 1.15,
-    channelCurves: { r: [[0, 0], [32, 14], [96, 84], [160, 182], [224, 244], [255, 255]], g: [[0, 0], [32, 24], [96, 100], [160, 182], [224, 240], [255, 255]], b: [[0, 30], [64, 72], [128, 124], [192, 172], [255, 218]] }
-  },
-  {
-    id: "every-shadow",
-    brand: "Pocket",
-    name: "Every Shadow",
-    tagline: "Opened shadows, held sky",
-    curve: [[0, 10], [32, 56], [96, 118], [160, 166], [224, 216], [255, 240]],
-    satBase: 1.22
-  },
-  {
-    id: "late-show",
-    brand: "Pocket",
-    name: "Late Show",
-    tagline: "Warm old-movie glow",
-    curve: [[0, 8], [32, 36], [96, 96], [160, 162], [224, 220], [255, 244]],
-    satBase: 0.92,
-    hues: [[0, 1.08, 0], [120, 0.9, 0], [220, 1.08, 0]],
-    splitTone: { shadowTint: [2, 1, 0], shadowEdge: 0.4, highlightTint: [12, 8, -16], highlightEdge: 0.35 }
-  },
-  {
-    id: "subway-reel",
-    brand: "Pocket",
-    name: "Subway Reel",
-    tagline: "Cool green movie cast",
-    curve: [[0, 6], [32, 32], [96, 92], [160, 158], [224, 218], [255, 243]],
-    satBase: 0.82,
-    splitTone: { shadowTint: [-4, 3, 2], shadowEdge: 0.5, highlightTint: [-11, 5, 2], highlightEdge: 0.35 }
-  },
-  {
-    id: "pavement",
-    brand: "Pocket",
-    name: "Pavement",
-    tagline: "Straight street black & white",
-    curve: [[0, 0], [32, 28], [96, 93], [160, 164], [224, 229], [255, 255]],
-    monochrome: true
-  },
-  {
-    id: "hard-coal",
-    brand: "Pocket",
-    name: "Hard Coal",
-    tagline: "Contrasty black & white, crushed blacks",
+    name: "Red B&W",
+    tagline: "Dramatic dark skies, light skin",
     curve: [[0, 0], [32, 14], [96, 78], [160, 182], [224, 232], [255, 255]],
-    satBase: 0,
-    hueAdjust: [],
-    splitTone: null,
-    monochrome: true
+    monochrome: true,
+    mix: [0.8, 0.18, 0.02]
   },
   {
-    id: "soft-ash",
+    id: "blue-bw",
     brand: "Pocket",
-    name: "Soft Ash",
-    tagline: "Low contrast, open shadows",
-    curve: [[0, 20], [32, 48], [96, 106], [160, 158], [224, 212], [255, 238]],
-    monochrome: true
+    name: "Blue B&W",
+    tagline: "Pale, hazy skies, deep reds and skin",
+    curve: [[0, 0], [32, 14], [96, 78], [160, 182], [224, 232], [255, 255]],
+    monochrome: true,
+    mix: [0.08, 0.22, 0.7]
   },
   {
-    id: "midnight-ink",
+    id: "green-bw",
     brand: "Pocket",
-    name: "Midnight Ink",
-    tagline: "Extreme black & white",
-    curve: [[0, 0], [40, 4], [96, 66], [160, 202], [208, 250], [255, 255]],
-    monochrome: true
+    name: "Green B&W",
+    tagline: "Light foliage, fuller skin",
+    curve: [[0, 0], [32, 14], [96, 78], [160, 182], [224, 232], [255, 255]],
+    monochrome: true,
+    mix: [0.14, 0.76, 0.1]
   },
   {
-    id: "concrete",
+    id: "yellow-bw",
     brand: "Pocket",
-    name: "Concrete",
-    tagline: "Firm, clean, punchy",
-    curve: [[0, 0], [32, 20], [96, 86], [160, 173], [224, 236], [255, 255]],
-    monochrome: true
+    name: "Yellow B&W",
+    tagline: "Gently darker skies, natural",
+    curve: [[0, 0], [32, 14], [96, 78], [160, 182], [224, 232], [255, 255]],
+    monochrome: true,
+    mix: [0.42, 0.53, 0.05]
   },
   {
-    id: "gravel",
+    id: "orange-bw",
     brand: "Pocket",
-    name: "Gravel",
-    tagline: "Moody, with held detail",
-    curve: [[0, 14], [32, 38], [96, 88], [160, 166], [224, 220], [255, 240]],
-    monochrome: true
+    name: "Orange B&W",
+    tagline: "Darker skies, smooth skin",
+    curve: [[0, 0], [32, 14], [96, 78], [160, 182], [224, 232], [255, 255]],
+    monochrome: true,
+    mix: [0.62, 0.33, 0.05]
   },
   {
     id: "house-blend",
@@ -385,23 +196,6 @@ export const PROFILES = [
     satBase: 1.02,
     hues: [[0, 1.08, 0], [120, 0.92, 0], [220, 1, 0]],
     splitTone: { shadowTint: [1, 0, 0], shadowEdge: 0.5, highlightTint: [2, 1, -2], highlightEdge: 0.5 }
-  },
-  {
-    id: "open-window",
-    brand: "Rangefinder",
-    name: "Open Window",
-    tagline: "Natural, understated",
-    curve: [[0, 4], [32, 34], [96, 98], [160, 162], [224, 222], [255, 250]],
-    satBase: 0.9
-  },
-  {
-    id: "market-day",
-    brand: "Rangefinder",
-    name: "Market Day",
-    tagline: "Lively, dynamic colour",
-    curve: [[0, 0], [32, 20], [96, 90], [160, 172], [224, 236], [255, 255]],
-    satBase: 1.26,
-    hues: [[0, 1.12, 0], [30, 1.05, 0], [120, 0.95, 0]]
   },
   {
     id: "repertory",
@@ -423,15 +217,6 @@ export const PROFILES = [
     splitTone: { shadowTint: [5, 0, 1], shadowEdge: 1, highlightTint: [5, -1, 0], highlightEdge: 0 }
   },
   {
-    id: "curtain-call",
-    brand: "Rangefinder",
-    name: "Curtain Call",
-    tagline: "Strong colour, magenta tint",
-    curve: [[0, 0], [32, 18], [96, 88], [160, 174], [224, 238], [255, 255]],
-    satBase: 1.28,
-    splitTone: { shadowTint: [4, -3, 5], shadowEdge: 1, highlightTint: [5, -4, 4], highlightEdge: 0 }
-  },
-  {
     id: "overcast",
     brand: "Rangefinder",
     name: "Overcast",
@@ -440,15 +225,6 @@ export const PROFILES = [
     satBase: 0.72,
     hues: [[0, 1.1, 0], [120, 0.9, 0], [220, 1, 0]],
     splitTone: { shadowTint: [-2, 0, 2], shadowEdge: 0.5, highlightTint: [0, 0, 0], highlightEdge: 0.6 }
-  },
-  {
-    id: "cold-linen",
-    brand: "Rangefinder",
-    name: "Cold Linen",
-    tagline: "Pale with cool blue hues",
-    curve: [[0, 4], [32, 28], [96, 94], [160, 168], [224, 232], [255, 252]],
-    satBase: 0.5,
-    splitTone: { shadowTint: [-5, 0, 8], shadowEdge: 1, highlightTint: [-5, 1, 7], highlightEdge: 0 }
   },
   {
     id: "golden-hour",
@@ -479,31 +255,14 @@ export const PROFILES = [
     splitTone: { shadowTint: [3, 0, -2], shadowEdge: 0.5, highlightTint: [8, 3, -8], highlightEdge: 0.3 }
   },
   {
-    id: "clean-slate",
-    brand: "Rangefinder",
-    name: "Clean Slate",
-    tagline: "Light, neutral cinema base",
-    curve: [[0, 8], [32, 38], [96, 99], [160, 158], [224, 214], [255, 242]],
-    satBase: 0.94
-  },
-  {
     id: "saffron-road",
     brand: "Rangefinder",
     name: "Saffron Road",
     tagline: "Rich travel colour",
     curve: [[0, 0], [32, 21], [96, 88], [160, 167], [224, 232], [255, 252]],
     satBase: 1.2,
-    hues: [[0, 1.15, 0], [30, 1.1, 0], [120, 0.95, 0], [220, 1.15, 0]],
+    hues: [[0, 1.12, 0], [25, 0.95, 0], [60, 1.05, 0], [120, 0.95, 0], [220, 1.15, 0]],
     splitTone: { shadowTint: [2, 0, 0], shadowEdge: 0.4, highlightTint: [7, 2, -8], highlightEdge: 0.4 }
-  },
-  {
-    id: "morning-paper",
-    brand: "Rangefinder",
-    name: "Morning Paper",
-    tagline: "Natural black & white",
-    curve: [[0, 3], [32, 32], [96, 97], [160, 164], [224, 225], [255, 251]],
-    monochrome: true,
-    mix: [0.34, 0.56, 0.1]
   },
   {
     id: "front-page",
@@ -513,45 +272,6 @@ export const PROFILES = [
     curve: [[0, 0], [32, 10], [96, 78], [160, 186], [224, 244], [255, 255]],
     monochrome: true,
     mix: [0.34, 0.56, 0.1]
-  },
-  {
-    id: "sterling",
-    brand: "Rangefinder",
-    name: "Sterling",
-    tagline: "Bright, silvery greys",
-    curve: [[0, 4], [32, 32], [96, 102], [160, 176], [224, 234], [255, 252]],
-    monochrome: true,
-    mix: [0.34, 0.56, 0.1]
-  },
-  {
-    id: "blueprint",
-    brand: "Rangefinder",
-    name: "Blueprint",
-    tagline: "Blue-toned black & white",
-    curve: [[0, 3], [32, 30], [96, 95], [160, 164], [224, 226], [255, 252]],
-    monochrome: true,
-    mix: [0.34, 0.56, 0.1],
-    splitTone: { shadowTint: [-10, 0, 16], shadowEdge: 1, highlightTint: [-12, -1, 9], highlightEdge: 0 }
-  },
-  {
-    id: "aubergine",
-    brand: "Rangefinder",
-    name: "Aubergine",
-    tagline: "Plum-toned black & white",
-    curve: [[0, 0], [32, 24], [96, 91], [160, 166], [224, 230], [255, 254]],
-    monochrome: true,
-    mix: [0.34, 0.56, 0.1],
-    splitTone: { shadowTint: [10, -3, 7], shadowEdge: 1, highlightTint: [1, -1, 1], highlightEdge: 0 }
-  },
-  {
-    id: "old-letter",
-    brand: "Rangefinder",
-    name: "Old Letter",
-    tagline: "Light sepia black & white",
-    curve: [[0, 5], [32, 33], [96, 97], [160, 164], [224, 225], [255, 250]],
-    monochrome: true,
-    mix: [0.34, 0.56, 0.1],
-    splitTone: { shadowTint: [10, 3, -7], shadowEdge: 1, highlightTint: [6, 0, -18], highlightEdge: 0 }
   },
   {
     id: "backstage",

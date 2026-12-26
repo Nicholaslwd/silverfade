@@ -52,7 +52,8 @@ function renderPixels(source, width, height, settings, frame) {
     strength: settings.strength,
     ageAmount: settings.age,
     dyeShiftStrength: settings.dyeShiftStrength,
-    levels: settings.levels
+    levels: settings.levels,
+    saturation: settings.saturation
   });
   ctx.putImageData(imageData, 0, 0);
 

@@ -23,13 +23,10 @@ Era fade's vignette/dust) is the opposite: it's inherently spatial
 (position, blur, neighbors) and lives in `web/js/effects.js`, applied after
 the color pass by `web/js/pipeline.js`.
 
-Every profile and effect is driven by the **iPhone-input assumption**: the
-photo already has the phone's own contrast/saturation baked in, so a fixed
-"de-punch" normalize runs before any profile grades the image. Don't
-re-tune individual profiles to compensate for this — if the overall look
-feels too punchy or too flat across the board, adjust `NORMALIZE_PULL`/
-`NORMALIZE_SAT` in `pixelPass.js` instead, since that's the shared
-assumption all profiles are tuned against.
+Every profile starts from the shared **film base** (`FILM_BASE` in `colorMath.js`,
+`DYE_LIMIT` in `pixelPass.js`), which makes a phone photo behave like a color print.
+If every look is too strong or too faded, adjust the base, not each profile. Always
+tune on phone photos that include faces and a strong red.
 
 ## Adding a new profile
 
@@ -56,7 +53,6 @@ assumption all profiles are tuned against.
   },
   monochrome: false             // true makes it grey; splitTone can then tone it
   // mix: [0.76, 0.2, 0.04]     // monochrome only: lens filter (this one is red)
-  // channelCurves: { r, g, b } // one curve per channel, for cross-processing
 }
 ```
 
@@ -82,13 +78,9 @@ General shapes:
 
 - `shadowEdge`/`highlightEdge` are luminance (0–1) thresholds, not pixel
   values — weight is 1 at the extreme and falls off linearly to the edge.
-- Use `hues` for new profiles. `hueAdjust` is kept for Newsstand Chrome and
-  Positivo; its hard range edges can show as steps in smooth gradients.
-- `hueAdjust` ranges can wrap past 360 (e.g. `{start:340,end:20,...}` covers
-  reds across the 0° boundary) — see `inHueRange` in `colorMath.js`.
-- Keep `satBase` and `hueAdjust` multipliers conservative (0.7–1.3-ish) —
-  remember the normalize pass already pulled saturation down ~6% before any
-  profile-specific adjustment runs.
+- `hues` points blend smoothly and wrap past 360. Skin sits around 15-35°: keep
+  its multiplier below 1 in vivid looks, or faces turn orange.
+- Keep `satBase` and `hues` multipliers within about 0.7-1.4.
 
 ## Adding or tuning an Era
 
@@ -112,7 +104,7 @@ chemically aged by now — not what camera/film stock was popular then
 Era and Profile are orthogonal: moving the Era slider doesn't touch
 `state.profileId`, and picking a Profile doesn't touch
 `state.eraId`/`dyeShiftStrength`. Era also does **not** touch
-Strength/Softness/Glow/Chromatic Aberration/Light Leaks - `app.js`'s
+Strength/Saturation/Softness/Glow/Chromatic Aberration/Light Leaks - `app.js`'s
 `applyEraByIndex()` only ever sets `state.dyeShiftStrength` and
 `state.eraId` (which `currentSettings()` reads `.age` from via
 `getEra()`). **Don't make Era set the other five sliders again** - an
