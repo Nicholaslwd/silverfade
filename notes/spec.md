@@ -2,7 +2,7 @@
 
 ## What it is
 
-A mobile-friendly web app for applying film/lens-inspired looks to a photo,
+A mobile-friendly web app for applying film-style looks to a photo,
 entirely client-side. Upload a photo → pick a look → adjust strength and five
 effect sliders → compare before/after → save. No server, no network calls,
 no analytics — the photo never leaves the device.
@@ -18,14 +18,12 @@ work, standard canvas draw calls for spatial effects).
 This is the part worth understanding before touching `presets.js` or
 `pixelPass.js`.
 
-### How a film-simulation profile actually works
+### How a profile works
 
-Camera film simulations (Fuji's Provia/Classic Chrome/etc., Ricoh's Positive
-Film/Monochrome modes/etc.) are **fixed, per-pixel, scene-independent
-transforms** — functionally identical to a 3D LUT. A given input `(R,G,B)`
-always maps to the same output `(R',G',B')`, regardless of what's elsewhere
-in the frame. There's no histogram analysis, no auto-adjustment to "fit" a
-particular photo. That's *why* a simulation looks recognizably consistent
+A profile is a **fixed, per-pixel, scene-independent transform**. A given input
+`(R,G,B)` always maps to the same output `(R',G',B')`, regardless of what's
+elsewhere in the frame. There's no histogram analysis, no auto-adjustment to
+"fit" a particular photo. That's *why* a look stays recognizably consistent
 across completely different scenes.
 
 Concretely, each profile here is three independent-per-pixel stages:
@@ -46,27 +44,12 @@ reason.
 
 ### Why there's a "de-punch" step before grading
 
-No real Fuji/Ricoh LUT data, sensor color matrices, or neutral-rendering
-numbers are publicly published — everything here is reverse-engineered from
-documented *behavior* (forum curve-dissection threads, published slider
-deltas, written descriptions of each look), not extracted from an actual
-camera. That's an intentional, honestly-scoped limitation: we don't have the
-calibration data (a chart shot on both an iPhone and a real Fuji/Ricoh body,
-or each sensor's spectral/color-matrix data) that true camera-to-camera
-matching would require, so we don't pretend to do it.
-
-What we do instead: assume the input is an iPhone photo, which has already
-been through Apple's own rendering (Smart HDR/Deep Fusion tone-mapping,
-Apple's own contrast/saturation bias) by the time it's a JPEG/HEIC file —
-there's nothing to "simulate" there, the pixels already reflect it. Since
-real film-sim curves are documented as deltas from each camera's own flatter
-neutral baseline (not from an already-punchy phone JPEG), applying them at
-full strength directly to an iPhone photo would double up contrast and
-saturation. So a small, fixed, always-on **normalize pass** (`pixelPass.js`,
-`NORMALIZE_PULL`/`NORMALIZE_SAT`) pulls the image gently toward neutral
-*before* the profile curve runs — standard practice in color grading (LUTs
-are designed for flat/log input, so you flatten first), scoped honestly to
-"pull toward generic neutral," not "match a specific unknowable sensor."
+Phone photos arrive already processed: the phone has added its own tone mapping,
+contrast and saturation before the file is written. Applying a profile straight on
+top would double up contrast and saturation. So a small, fixed, always-on
+**normalize pass** (`pixelPass.js`, `NORMALIZE_PULL`/`NORMALIZE_SAT`) pulls the
+image gently toward neutral *before* the profile curve runs, which is standard
+practice in color grading. The profiles are tuned with this step in place.
 
 ### Known limitation: wide-gamut color
 
@@ -78,102 +61,85 @@ it would require wide-gamut canvas APIs with poor cross-browser support.
 
 ## Profiles
 
-57 profiles in three groups, named so the real brand names aren't used:
-**Silver Film** (Fujifilm-inspired, 21), **Ficoh** (Ricoh GR-inspired, 16) and
-**Rangefinder** (Leica-inspired, 20). They cover the current Fujifilm film
-simulations, the GR III/GR IV Image Controls plus the two extra tones of the GR IV
-Monochrome, and the Leica Looks, as listed in December 2026.
+57 profiles in three groups: **Silver Film** (21), **Pocket** (16) and
+**Rangefinder** (20).
 
-Profile names are original, with a nod to the inspiration: a word that evokes
-the look, its era or its use (Newsstand Chrome for the photojournalism look).
-Never take the real camera name and change a letter or a word.
+Profile names are original: a word that evokes the look, a place or a use
+(Newsstand Chrome for a muted documentary look). Never use a company's product or
+profile name, or a variation of one.
 
-| Profile | Brand | Inspired by | Character |
-|---|---|---|---|
-| Provenance | Silver Film | Fuji PROVIA/Standard | Neutral baseline, mild contrast, small saturation boost |
-| Newsstand Chrome | Silver Film | Fuji Classic Chrome | Muted yellows/oranges, deep shadow contrast, protected/soft highlights, cool-neutral highlight cast |
-| Rainforest | Silver Film | Fuji Velvia/Vivid | High saturation and contrast, blues lean slightly purple |
-| Chiffon | Silver Film | Fuji ASTIA/Soft | Soft contrast, skin nudged toward yellow, blues kept rich |
-| True North | Silver Film | Fuji REALA ACE | Faithful colour with harder tonality than the baseline |
-| Studio Key | Silver Film | Fuji PRO Neg. Hi | Portrait colour, slightly enhanced contrast, calmer reds |
-| Studio Fill | Silver Film | Fuji PRO Neg. Std | Soft gradation, open shadows, calmer reds |
-| Drugstore Roll | Silver Film | Fuji CLASSIC Neg. | High contrast, cyan-green shadows, magenta highlights, greens toward cyan |
-| Amber Album | Silver Film | Fuji NOSTALGIC Neg. | Amber highlights, rich detailed shadows, gentle contrast |
-| Matinee | Silver Film | Fuji ETERNA/Cinema | Lowest contrast, low saturation, blues toward cyan |
-| Gunmetal | Silver Film | Fuji ETERNA Bleach Bypass | Low saturation with high contrast |
-| Blossom Season | Silver Film | Fuji FORTE CHROME (X-T6) | More saturation and contrast than Velvia, softer ends, cooler blues |
-| Silver Thread | Silver Film | Fuji ACROS | Crisp black and white with rich shadow detail |
-| Silver Thread Yellow | Silver Film | Fuji ACROS+Ye | Slightly more contrast, darker blues |
-| Silver Thread Red | Silver Film | Fuji ACROS+R | Much more contrast, very dark blues and greens |
-| Silver Thread Green | Silver Film | Fuji ACROS+G | Darker reds and skin, lighter foliage |
-| Plain Grey | Silver Film | Fuji MONOCHROME | Standard black and white, flatter than Silver Thread |
-| Plain Grey Yellow | Silver Film | Fuji MONOCHROME+Ye | Slightly more contrast, darker blues |
-| Plain Grey Red | Silver Film | Fuji MONOCHROME+R | More contrast, very dark blues |
-| Plain Grey Green | Silver Film | Fuji MONOCHROME+G | Darker reds and skin |
-| Tea Stain | Silver Film | Fuji SEPIA | Sepia toned |
-| Positivo | Ficoh | Ricoh GR Positive Film | Punchy slide-film S-curve, deep blacks, cooler shadows, bold saturated reds |
-| Hard Coal | Ficoh | Ricoh GR Hard Monochrome | Full desaturation to luminance, steep contrast, true crushed black point |
-| Pocket Daily | Ficoh | Ricoh Standard | Neutral, very slightly cool |
-| Neon Kiosk | Ficoh | Ricoh Vivid | Standard with saturation and contrast pushed |
-| Negativo | Ficoh | Ricoh Negative Film | Lifted, muted; reds toward vermilion, greens toward blue, warm highlights |
-| Tin Roof | Ficoh | Ricoh Bleach Bypass | Low saturation, high contrast |
-| Attic Box | Ficoh | Ricoh Retro | Lifted blacks, dull whites, warm highlights over cool shadows |
-| Wrong Chemistry | Ficoh | Ricoh Cross Processing | Yellow-green highlights, blue shadows, hard contrast |
-| Every Shadow | Ficoh | Ricoh HDR Tone | Compressed range with strong colour; no local contrast effect |
-| Late Show | Ficoh | Ricoh Cinema (Yellow) | Warm highlights, reds and blues still clear |
-| Subway Reel | Ficoh | Ricoh Cinema (Green) | Cool green highlights, overall cold |
-| Pavement | Ficoh | Ricoh Monotone | Standard black and white |
-| Soft Ash | Ficoh | Ricoh Soft Monotone | Lifted shadows, gentle highlights |
-| Midnight Ink | Ficoh | Ricoh Hi-Contrast B&W | Crushed blacks and blown whites; no grain |
-| Concrete | Ficoh | Ricoh Solid (GR IV Monochrome) | Harder curve than Pavement, softer than Hard Coal |
-| Gravel | Ficoh | Ricoh Grainy (GR IV Monochrome) | Nostalgic tone, held highlights and shadows; no grain |
-| House Blend | Rangefinder | Leica Standard | Balanced, slightly richer reds, calmer greens |
-| Open Window | Rangefinder | Leica Natural | Natural colour, gentle contrast |
-| Market Day | Rangefinder | Leica Vivid | Dynamic and lively, reds strongest |
-| Repertory | Rangefinder | Leica Classic | High contrast, soft saturation, warm slightly washed colour, strong reds |
-| Gallery White | Rangefinder | Leica Contemporary | Bright shadows, natural colour, subtle reddish tint |
-| Curtain Call | Rangefinder | Leica Eternal | High contrast, strong saturation, slight magenta tint |
-| Overcast | Rangefinder | Leica Chrome | Muted palette, subtle contrast |
-| Cold Linen | Rangefinder | Leica Bleach | Muted saturation, cool blue cast |
-| Golden Hour | Rangefinder | Leica Brass | Warm golden glow |
-| Harbour | Rangefinder | Leica Teal | Blue-green shades with warm highlights |
-| First Reel | Rangefinder | Leica Cine | Warm, gentle contrast, smooth highlights |
-| Clean Slate | Rangefinder | Leica Pure | Subtle contrast, clean colour, controlled highlights |
-| Saffron Road | Rangefinder | Leica Steve McCurry Artist Look | Saturated primaries, warm skin, deep shadows |
-| Morning Paper | Rangefinder | Leica Monochrome Natural | Natural, understated black and white |
-| Front Page | Rangefinder | Leica Monochrome High Contrast | Brighter highlights, harder tones |
-| Sterling | Rangefinder | Leica Silver | Undocumented: a guess from the name. Bright midtones, clean whites |
-| Blueprint | Rangefinder | Leica Blue | Cold blue toning |
-| Aubergine | Rangefinder | Leica Selenium | Selenium toning: purple-brown shadows, near-neutral highlights |
-| Old Letter | Rangefinder | Leica Sepia | Sepia toning, paler than Tea Stain |
-| Backstage | Rangefinder | Leica Greg Williams Artist Look | Tri-X style: soft contrast, off-white highlights |
+| Profile | Group | Character |
+|---|---|---|
+| Provenance | Silver Film | Neutral baseline, mild contrast, small saturation boost |
+| Newsstand Chrome | Silver Film | Muted yellows/oranges, deep shadow contrast, protected/soft highlights, cool-neutral highlight cast |
+| Rainforest | Silver Film | High saturation and contrast, blues lean slightly purple |
+| Chiffon | Silver Film | Soft contrast, skin nudged toward yellow, blues kept rich |
+| True North | Silver Film | Faithful colour with harder tonality than the baseline |
+| Studio Key | Silver Film | Portrait colour, slightly enhanced contrast, calmer reds |
+| Studio Fill | Silver Film | Soft gradation, open shadows, calmer reds |
+| Drugstore Roll | Silver Film | High contrast, cyan-green shadows, magenta highlights, greens toward cyan |
+| Amber Album | Silver Film | Amber highlights, rich detailed shadows, gentle contrast |
+| Matinee | Silver Film | Lowest contrast, low saturation, blues toward cyan |
+| Gunmetal | Silver Film | Low saturation with high contrast |
+| Blossom Season | Silver Film | The strongest colour and contrast of the group, softer ends, cooler blues |
+| Silver Thread | Silver Film | Crisp black and white with rich shadow detail |
+| Silver Thread Yellow | Silver Film | Slightly more contrast, darker blues |
+| Silver Thread Red | Silver Film | Much more contrast, very dark blues and greens |
+| Silver Thread Green | Silver Film | Darker reds and skin, lighter foliage |
+| Plain Grey | Silver Film | Standard black and white, flatter than Silver Thread |
+| Plain Grey Yellow | Silver Film | Slightly more contrast, darker blues |
+| Plain Grey Red | Silver Film | More contrast, very dark blues |
+| Plain Grey Green | Silver Film | Darker reds and skin |
+| Tea Stain | Silver Film | Sepia toned |
+| Positivo | Pocket | Punchy slide-film S-curve, deep blacks, cooler shadows, bold saturated reds |
+| Hard Coal | Pocket | Full desaturation to luminance, steep contrast, true crushed black point |
+| Pocket Daily | Pocket | Neutral, very slightly cool |
+| Neon Kiosk | Pocket | Pocket Daily with saturation and contrast pushed |
+| Negativo | Pocket | Lifted, muted; reds toward vermilion, greens toward blue, warm highlights |
+| Tin Roof | Pocket | Low saturation, high contrast |
+| Attic Box | Pocket | Lifted blacks, dull whites, warm highlights over cool shadows |
+| Wrong Chemistry | Pocket | Yellow-green highlights, blue shadows, hard contrast |
+| Every Shadow | Pocket | Compressed range with strong colour; no local contrast effect |
+| Late Show | Pocket | Warm highlights, reds and blues still clear |
+| Subway Reel | Pocket | Cool green highlights, overall cold |
+| Pavement | Pocket | Standard black and white |
+| Soft Ash | Pocket | Lifted shadows, gentle highlights |
+| Midnight Ink | Pocket | Crushed blacks and blown whites; no grain |
+| Concrete | Pocket | Harder curve than Pavement, softer than Hard Coal |
+| Gravel | Pocket | Nostalgic tone, held highlights and shadows; no grain |
+| House Blend | Rangefinder | Balanced, slightly richer reds, calmer greens |
+| Open Window | Rangefinder | Natural colour, gentle contrast |
+| Market Day | Rangefinder | Dynamic and lively, reds strongest |
+| Repertory | Rangefinder | High contrast, soft saturation, warm slightly washed colour, strong reds |
+| Gallery White | Rangefinder | Bright shadows, natural colour, subtle reddish tint |
+| Curtain Call | Rangefinder | High contrast, strong saturation, slight magenta tint |
+| Overcast | Rangefinder | Muted palette, subtle contrast |
+| Cold Linen | Rangefinder | Muted saturation, cool blue cast |
+| Golden Hour | Rangefinder | Warm golden glow |
+| Harbour | Rangefinder | Blue-green shades with warm highlights |
+| First Reel | Rangefinder | Warm, gentle contrast, smooth highlights |
+| Clean Slate | Rangefinder | Subtle contrast, clean colour, controlled highlights |
+| Saffron Road | Rangefinder | Saturated primaries, warm skin, deep shadows |
+| Morning Paper | Rangefinder | Natural, understated black and white |
+| Front Page | Rangefinder | Brighter highlights, harder tones |
+| Sterling | Rangefinder | Bright midtones, clean whites |
+| Blueprint | Rangefinder | Cold blue toning |
+| Aubergine | Rangefinder | Selenium toning: purple-brown shadows, near-neutral highlights |
+| Old Letter | Rangefinder | Sepia toning, paler than Tea Stain |
+| Backstage | Rangefinder | Soft contrast, off-white highlights |
 
-Each profile's exact curve points / tints / hue adjustments live in
-`web/js/presets.js` with inline comments on the data shape. These are
-*approximations* built from published descriptions, not pixel-accurate
-reproductions — treat the look, not the numbers, as the spec.
+Each profile's curve points, tints and hue adjustments live in
+`web/js/presets.js`, with comments on the data shape. They are tuned by hand
+and by eye, so treat the described character, not the numbers, as the spec.
 
-Known gaps: the makers publish short descriptions, not numbers, so the direction of
-each look is researched but the amounts are our judgement. Sterling is a guess,
-because no description of Leica Silver was found. Profiles are per-pixel, so
-grain (Midnight Ink, Gravel, Backstage) and local contrast (Every Shadow) are not
-reproduced. The plain black and white looks are close to each other, as in the
-cameras.
-
-Sources: [Fujifilm film simulations](https://www.fujifilm-x.com/global/products/film-simulation/),
-[Forte Chrome](https://www.fujirumors.com/fujifilm-brings-back-fujichrome-fortia-with-new-forte-chrome-film-simulation/),
-[Ricoh GR IV](https://us.ricoh-imaging.com/products/gr-iv),
-[GR IV Monochrome](https://us.ricoh-imaging.com/products/gr-iv-monochrome),
-[Cinema Yellow/Green](https://note.com/yudai_photograph/n/n6ad9a1d97b3e?hl=en),
-[Leica Looks](https://leica-camera.com/en-int/photography/leica-looks),
-[Leica Cine and Pure](https://www.l-camera-forum.com/topic/429308-new-cinema-looks-cine-pure/),
-[list of the 20 Leica Looks](https://www.robinschimko.com/shop/p/leica-looks-for-lightroom).
+Limits: profiles are per-pixel, so they have no grain and no local contrast
+effect. The plain black and white looks are deliberately close to each other.
 
 ## Controls
 
-- **Profile** — the color science. One tab per brand, each with a
-  single row that swipes sideways: that brand's colour looks, then its black and
-  white ones. Never mix brands in a row.
+- **Profile** — the color science. One tab per group, each with a
+  single row that swipes sideways: that group's colour looks, then its black and
+  white ones. Never mix groups in a row.
 - **Strength** (0–100, default 100) — blends the fully-graded pixel back
   toward the untouched original. Applies uniformly, including to monochrome
   profiles (so a partial-strength Hard Coal intentionally lets some
@@ -283,21 +249,17 @@ of this applies):
 
 | Era | `dyeShiftStrength` | Why |
 |---|---|---|
-| 70s | **1.0** | Kodak/Fuji consumer papers of this era (e.g. Ektacolor 37 RC/74 RC) had genuinely poor cyan dye stability even in dark storage - this is *the* well-documented "why do all my 70s photos look pink/orange" decade. |
-| 80s | **0.5** | Straddles Kodak's 1982-83 reformulation (Kodacolor HR / Ektacolor Plus, ~50x better cyan stability in testing) - the decade as a whole is transitional, noticeably milder than the 70s. A real 80s reference print checked against this showed warm, slightly soft/hazy color but still-saturated teals/blues, not a pink wash - consistent with "moderate," not maximal. |
+| 70s | **1.0** | Consumer color papers of this era had genuinely poor cyan dye stability even in dark storage - this is *the* well-documented "why do all my 70s photos look pink/orange" decade. |
+| 80s | **0.5** | Straddles the early-1980s move to papers with much more stable cyan dye - the decade as a whole is transitional, noticeably milder than the 70s. A real 80s reference print checked against this showed warm, slightly soft/hazy color but still-saturated teals/blues, not a pink wash - consistent with "moderate," not maximal. |
 | 90s | **0.2** | Post-reformulation papers were well-balanced across all three dyes; what fading exists is mostly the uniform baseline, with only a faint residual cyan-weak-link asymmetry. |
-| 2000s | **0** | Negligible - Fuji Crystal Archive/equivalent Kodak papers (~60yr dark-storage claims) were standard, and consumer printing was increasingly digital. A real early-2000s reference print (Konica paper stock) checked against this showed only mild softness/warmth, no red/magenta cast - matching `dyeShiftStrength: 0`, i.e. baseline-only fade. |
+| 2000s | **0** | Negligible - long-life color papers were standard, and consumer printing was increasingly digital. A real early-2000s reference print checked against this showed only mild softness/warmth, no red/magenta cast - matching `dyeShiftStrength: 0`, i.e. baseline-only fade. |
 
 **This is a correction, not the original design**: an earlier version had
 70s as the "even" (no dye-shift) decade and 80s as the strong dye-shift
 decade - backwards. Real photochemistry says the 70s (pre-reformulation) is
 the most dramatic red-shift decade, and the 80s is transitional/moderate.
-Sources: Wilhelm Imaging Research's *The Permanence and Care of Color
-Photographs* (accelerated-aging data on Ektacolor 37 RC vs. 74 RC cyan
-fade rates), [FilmCare.org - Dye Fade](https://filmcare.org/vd_dyefade.php),
-[Print permanence - Wikipedia](https://en.wikipedia.org/wiki/Print_permanence),
-[Kodacolor - Wikipedia](https://en.wikipedia.org/wiki/Kodacolor_(still_photography)),
-[Early Kodacolor Print Deterioration](https://www.photomemorabilia.co.uk/Colour_Darkroom/Kodacolor_Print_Deterioration.html).
+Sources: [Dye Fade, FilmCare.org](https://filmcare.org/vd_dyefade.php) and
+[Print permanence, Wikipedia](https://en.wikipedia.org/wiki/Print_permanence).
 
 The 2000s era's near-zero `dyeShiftStrength` means it's barely distinguished
 from "no fade at all" on its own now that the `grainStyle` "digital" CCD
@@ -317,8 +279,7 @@ Two earlier versions of Era are worth knowing about so neither comes back:
    `dyeShiftStrength` and the fade amount; the other five sliders
    (including Softness, which also didn't exist yet at that point) are
    independent.
-2. Before that, Era modeled "what a 70s/80s/90s camera's film stock looked
-   like" via slider-preset bundles alone, with no dedicated fade model at
+2. Before that, Era was treated as a camera look for each decade via slider-preset bundles alone, with no dedicated fade model at
    all - conflating what Profile and Age already separate (Profile = camera
    rendering, Age/Era = print aging) and not grounded in anything beyond
    vibes.
@@ -380,9 +341,9 @@ photo's aspect ratio (`fitCanvasToPixelBudget` in `app.js`):
   raised that to 8192×8192 (~67M px), but this app has no reliable way to
   detect which the visitor is running, so it stays under the older,
   universal limit rather than gambling. For a standard 12MP iPhone photo
-  (the default non-ProRAW capture size) this cap never engages at all -
+  (the default capture size) this cap never engages at all -
   "original resolution" and "under 16MP" are the same file. Only very-high-
-  resolution captures (ProRAW/48MP mode) get scaled down, proportionally,
+  resolution captures (48MP mode) get scaled down, proportionally,
   to fit - see the Playwright-verified numbers in `CLAUDE.md`.
 - **Where the photo goes** (`deliverPhoto.js`): phones should end up in Photos,
   which a web page can't write to directly. On https the share sheet opens

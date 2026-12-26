@@ -1,6 +1,6 @@
 ---
 name: film-look
-description: Use when adding, tuning, or debugging a film/lens look (Silver Film, Ficoh or Rangefinder profile), the Era slider (70s/80s/90s/00s/Now), or a creative effect (softness/blur, glow, chromatic aberration, light leaks) in the Silverfade app. Covers the data shape for profiles and eras, where each effect lives, and the reasoning behind the color pipeline so changes stay consistent with the rest of the app.
+description: Use when adding, tuning, or debugging a film/lens look (Silver Film, Pocket or Rangefinder profile), the Era slider (70s/80s/90s/00s/Now), or a creative effect (softness/blur, glow, chromatic aberration, light leaks) in the Silverfade app. Covers the data shape for profiles and eras, where each effect lives, and the reasoning behind the color pipeline so changes stay consistent with the rest of the app.
 ---
 
 # Film look & effect authoring for Silverfade
@@ -10,10 +10,10 @@ This skill is the condensed, task-oriented version for making changes.
 
 ## Mental model
 
-A **profile** (Silver Film, Ficoh or Rangefinder look) is a pure per-pixel color
+A **profile** (Silver Film, Pocket or Rangefinder look) is a pure per-pixel color
 transform: tone curve → split-tone → hue-selective saturation. No profile
 code ever looks at neighboring pixels or image-wide stats — that's what
-makes it behave like a real camera LUT. All profile data lives in
+keeps a look consistent from photo to photo. All profile data lives in
 `web/js/presets.js`; all profile *math* lives in `web/js/pixelPass.js` +
 `web/js/colorMath.js`. Keep it that way — don't add spatial logic to a
 profile.
@@ -24,28 +24,24 @@ Era fade's vignette/dust) is the opposite: it's inherently spatial
 the color pass by `web/js/pipeline.js`.
 
 Every profile and effect is driven by the **iPhone-input assumption**: the
-photo already has Apple's own contrast/saturation baked in, so a fixed
+photo already has the phone's own contrast/saturation baked in, so a fixed
 "de-punch" normalize runs before any profile grades the image. Don't
 re-tune individual profiles to compensate for this — if the overall look
 feels too punchy or too flat across the board, adjust `NORMALIZE_PULL`/
 `NORMALIZE_SAT` in `pixelPass.js` instead, since that's the shared
-assumption all profiles are calibrated against.
+assumption all profiles are tuned against.
 
 ## Adding a new profile
 
-1. Pick what it's inspired by and research its documented character the same
-   way the original four were built: forum curve-dissection threads,
-   published slider deltas, written descriptions — not an actual extracted
-   LUT (none are public for Fuji/Ricoh). Note in a comment what it's
-   approximating and from where, so the next person can tell approximation
-   from invention.
+1. Decide the character first, in plain words: contrast, saturation, how
+   shadows and highlights lean, which hues move. Then tune by eye on real photos.
 2. Add an entry to the `PROFILES` array in `web/js/presets.js`:
 
 ```js
 {
   id: "my-new-look",           // kebab-case, used in filenames and DOM data-id
-  brand: "Silver Film",         // or "Ficoh", "Rangefinder", or a new brand
-  name: "My New Look",          // original, never a tweaked real camera name
+  brand: "Silver Film",         // or "Pocket", "Rangefinder", or a new group
+  name: "My New Look",          // original; never a company's product name
   tagline: "One short descriptive line shown under the name",
   curve: [[0,0],[32,24],[96,80],[160,170],[224,230],[255,255]],
   satBase: 1.0,                 // uniform saturation multiplier

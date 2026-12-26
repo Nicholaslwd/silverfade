@@ -1,8 +1,6 @@
-// Profile data only. Each profile is a *delta model*: documented tone-curve /
-// color-cast / saturation behavior approximated from publicly described
-// camera film-simulation characteristics (not extracted from any real LUT or
-// proprietary camera data, which isn't published). See notes/spec.md and
-// skills/film-look/SKILL.md for the reasoning and how to tune/add profiles.
+// Profile and era data only. Each profile is a hand-tuned set of tone-curve,
+// color-cast and saturation values. See notes/spec.md and
+// skills/film-look/SKILL.md for how they work and how to tune or add one.
 //
 // curve: [[input0-255, output0-255], ...] sorted ascending, must start at 0
 //        and end at 255. Interpreted as the same curve on R, G and B.
@@ -18,7 +16,7 @@
 //   and blended smoothly between points. Prefer this over hueAdjust, whose hard
 //   range edges can show as visible steps in smooth gradients.
 // channelCurves: { r, g, b } replaces `curve` with one curve per channel.
-// mix: [r, g, b] grey weights for monochrome, to imitate colored lens filters.
+// mix: [r, g, b] grey weights for monochrome, for a colored lens filter effect.
 
 export const PROFILES = [
   {
@@ -228,7 +226,7 @@ export const PROFILES = [
   },
   {
     id: "pocket-daily",
-    brand: "Ficoh",
+    brand: "Pocket",
     name: "Pocket Daily",
     tagline: "Clean everyday colour",
     curve: [[0, 0], [32, 28], [96, 95], [160, 164], [224, 228], [255, 255]],
@@ -238,7 +236,7 @@ export const PROFILES = [
   },
   {
     id: "neon-kiosk",
-    brand: "Ficoh",
+    brand: "Pocket",
     name: "Neon Kiosk",
     tagline: "Bright, sharp, saturated",
     curve: [[0, 0], [32, 22], [96, 90], [160, 174], [224, 236], [255, 255]],
@@ -246,7 +244,7 @@ export const PROFILES = [
   },
   {
     id: "positivo",
-    brand: "Ficoh",
+    brand: "Pocket",
     name: "Positivo",
     tagline: "Punchy, saturated slide-film look",
     curve: [[0, 0], [24, 8], [96, 78], [160, 184], [224, 238], [255, 255]],
@@ -265,7 +263,7 @@ export const PROFILES = [
   },
   {
     id: "negativo",
-    brand: "Ficoh",
+    brand: "Pocket",
     name: "Negativo",
     tagline: "Muted print, faded reds",
     curve: [[0, 12], [32, 42], [96, 104], [160, 162], [224, 218], [255, 242]],
@@ -275,7 +273,7 @@ export const PROFILES = [
   },
   {
     id: "tin-roof",
-    brand: "Ficoh",
+    brand: "Pocket",
     name: "Tin Roof",
     tagline: "Hard light, little colour",
     curve: [[0, 0], [32, 18], [96, 86], [160, 174], [224, 242], [255, 255]],
@@ -284,7 +282,7 @@ export const PROFILES = [
   },
   {
     id: "attic-box",
-    brand: "Ficoh",
+    brand: "Pocket",
     name: "Attic Box",
     tagline: "Faded like an old photo",
     curve: [[0, 22], [32, 50], [96, 104], [160, 156], [224, 206], [255, 230]],
@@ -293,7 +291,7 @@ export const PROFILES = [
   },
   {
     id: "wrong-chemistry",
-    brand: "Ficoh",
+    brand: "Pocket",
     name: "Wrong Chemistry",
     tagline: "Odd, cross-processed colour",
     curve: [[0, 0], [32, 24], [96, 100], [160, 180], [224, 240], [255, 255]],
@@ -302,7 +300,7 @@ export const PROFILES = [
   },
   {
     id: "every-shadow",
-    brand: "Ficoh",
+    brand: "Pocket",
     name: "Every Shadow",
     tagline: "Opened shadows, held sky",
     curve: [[0, 10], [32, 56], [96, 118], [160, 166], [224, 216], [255, 240]],
@@ -310,7 +308,7 @@ export const PROFILES = [
   },
   {
     id: "late-show",
-    brand: "Ficoh",
+    brand: "Pocket",
     name: "Late Show",
     tagline: "Warm old-movie glow",
     curve: [[0, 8], [32, 36], [96, 96], [160, 162], [224, 220], [255, 244]],
@@ -320,7 +318,7 @@ export const PROFILES = [
   },
   {
     id: "subway-reel",
-    brand: "Ficoh",
+    brand: "Pocket",
     name: "Subway Reel",
     tagline: "Cool green movie cast",
     curve: [[0, 6], [32, 32], [96, 92], [160, 158], [224, 218], [255, 243]],
@@ -329,7 +327,7 @@ export const PROFILES = [
   },
   {
     id: "pavement",
-    brand: "Ficoh",
+    brand: "Pocket",
     name: "Pavement",
     tagline: "Straight street black & white",
     curve: [[0, 0], [32, 28], [96, 93], [160, 164], [224, 229], [255, 255]],
@@ -337,7 +335,7 @@ export const PROFILES = [
   },
   {
     id: "hard-coal",
-    brand: "Ficoh",
+    brand: "Pocket",
     name: "Hard Coal",
     tagline: "Contrasty black & white, crushed blacks",
     curve: [[0, 0], [32, 14], [96, 78], [160, 182], [224, 232], [255, 255]],
@@ -348,7 +346,7 @@ export const PROFILES = [
   },
   {
     id: "soft-ash",
-    brand: "Ficoh",
+    brand: "Pocket",
     name: "Soft Ash",
     tagline: "Low contrast, open shadows",
     curve: [[0, 20], [32, 48], [96, 106], [160, 158], [224, 212], [255, 238]],
@@ -356,7 +354,7 @@ export const PROFILES = [
   },
   {
     id: "midnight-ink",
-    brand: "Ficoh",
+    brand: "Pocket",
     name: "Midnight Ink",
     tagline: "Extreme black & white",
     curve: [[0, 0], [40, 4], [96, 66], [160, 202], [208, 250], [255, 255]],
@@ -364,7 +362,7 @@ export const PROFILES = [
   },
   {
     id: "concrete",
-    brand: "Ficoh",
+    brand: "Pocket",
     name: "Concrete",
     tagline: "Firm, clean, punchy",
     curve: [[0, 0], [32, 20], [96, 86], [160, 173], [224, 236], [255, 255]],
@@ -372,7 +370,7 @@ export const PROFILES = [
   },
   {
     id: "gravel",
-    brand: "Ficoh",
+    brand: "Pocket",
     name: "Gravel",
     tagline: "Moody, with held detail",
     curve: [[0, 14], [32, 38], [96, 88], [160, 166], [224, 220], [255, 240]],
@@ -588,13 +586,10 @@ export function getProfile(id) {
 //
 // dyeShiftStrength (0-1, read by pixelPass.js's age block) sets how much of
 // the asymmetric component applies on top of the always-present baseline:
-//   1970s  -> 1.0   Kodak/Fuji consumer papers of this era (e.g. Ektacolor
-//                    37 RC/74 RC) had genuinely poor cyan dye stability even
+//   1970s  -> 1.0   Consumer color papers of this era had genuinely poor cyan dye stability even
 //                    in the dark - this is THE "why do all my 70s photos
-//                    look pink/orange" decade, confirmed by Wilhelm Imaging
-//                    Research's accelerated-aging data.
-//   1980s  -> 0.5   Straddles Kodak's 1982-83 reformulation (Kodacolor HR /
-//                    Ektacolor Plus, ~50x better cyan stability in testing),
+//                    look pink/orange" decade.
+//   1980s  -> 0.5   Straddles the move to papers with much more stable cyan dye,
 //                    so the decade as a whole is transitional - noticeably
 //                    milder than the 70s, not as extreme. Matches real 80s
 //                    reference prints checked against this: warm and
@@ -604,8 +599,7 @@ export function getProfile(id) {
 //                    three dyes; what fading exists is mostly the baseline
 //                    (contrast/saturation loss + warmth), only a faint
 //                    residual cyan-weak-link asymmetry.
-//   2000s  -> 0     Negligible - Fuji Crystal Archive/equivalent Kodak
-//                    papers (~60yr dark-storage claims) were standard by
+//   2000s  -> 0     Negligible - long-life color papers were standard by
 //                    now, and consumer printing was increasingly digital.
 //                    Matches a real early-2000s reference print checked
 //                    against this: mild softness/warmth, no red/magenta

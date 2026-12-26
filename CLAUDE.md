@@ -47,20 +47,15 @@ only touch `presets.js` (data) or `effects.js`/`pixelPass.js` (math) — not
 ## Key design decisions (don't relitigate without reading notes/spec.md)
 
 - **Profiles are per-pixel, context-independent transforms** — a tone curve
-  + split-tone + hue-selective saturation, exactly like a camera LUT. No
+  + split-tone + hue-selective saturation. No
   histogram matching, no scene-adaptive logic. See spec for why.
-- **No real Fuji/Ricoh/Leica data exists publicly** — profiles are built from
-  documented *behavioral* descriptions (forum curve-dissection, published
-  slider deltas), not actual extracted LUTs. They're approximations, named
-  under original brands ("Silver Film", "Ficoh", "Rangefinder") rather than claiming to be
-  the real thing.
-- **Input is assumed to be an iPhone photo**, which already has Apple's own
+- **Keep company names out** — no camera, film or paper brands, or their product and
+  profile names, in code, notes or UI. Describe what a look does instead.
+- **Input is assumed to be an iPhone photo**, which already has the phone's own
   contrast/saturation/tone-mapping baked in. A small fixed "de-punch"
   normalize step runs before every profile to pull the image back toward
-  neutral first, since the documented film-sim deltas assume a flatter
-  starting point than Apple's rendering. This is *not* real camera-to-camera
-  color matching (that would need calibration data that isn't public) — it's
-  an honest, generic flatten-then-grade step.
+  neutral first, so contrast and saturation don't double up. The profiles are
+  tuned with this step in place.
 - **Strength blends the whole profile result** (color pass) back toward the
   original per pixel, including for monochrome profiles — so "Hard Coal" at partial strength intentionally lets some original color
   bleed back through. That's expected, not a bug.
@@ -91,7 +86,7 @@ only touch `presets.js` (data) or `effects.js`/`pixelPass.js` (math) — not
   ratio, *silently* producing a blank result (not an error) if exceeded;
   iOS 18 raised that to 8192×8192 (~67M px) but this app can't reliably
   detect which the visitor is on. 16MP is under the old universal limit and
-  equals "original resolution" for any standard (non-ProRAW) 12MP iPhone
+  equals "original resolution" for any standard 12MP iPhone
   photo — verified: a 12MP test photo saves untouched at 4000×3000; a 48MP
   one saves scaled proportionally to exactly 16.0MP (4619×3464).
 - **Pixel work and GPU-accelerated drawing use separate canvases** —
@@ -152,8 +147,8 @@ only touch `presets.js` (data) or `effects.js`/`pixelPass.js` (math) — not
   layered on top of a uniform baseline fade (contrast/saturation loss + flat
   paper-yellowing) that always applies when the era's fade amount is > 0.
   Based on photochemistry research, with 80s and 2000s checked against
-  real reference prints (70s and 90s have not been): **70s = 1.0 (strongest - pre-1982/83 Kodak/Fuji cyan
-  instability), 80s = 0.5 (moderate/transitional), 90s = 0.2 (mild), 2000s
+  real reference prints (70s and 90s have not been): **70s = 1.0 (strongest - unstable cyan dye before the
+  early-1980s papers), 80s = 0.5 (moderate/transitional), 90s = 0.2 (mild), 2000s
   = 0 (negligible)**. An earlier version had this backwards (70s="even"/no
   shift, 80s=strongest) - real photochemistry says the opposite. See
   `notes/spec.md` "Era: physical dye-fade model" for the sources and

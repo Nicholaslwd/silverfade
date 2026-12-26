@@ -4,7 +4,7 @@
 //
 // Order per pixel:
 //   1. de-punch normalize  - iPhone JPEGs arrive already contrast/saturation
-//      boosted (Apple's own rendering). A fixed, mild pull-toward-neutral
+//      boosted (the phone's own rendering). A fixed, mild pull-toward-neutral
 //      models "undo some of that punch" before grading, matching how LUTs
 //      are normally applied to flat/log input rather than already-graded
 //      input. See notes/spec.md "Color pipeline model".
