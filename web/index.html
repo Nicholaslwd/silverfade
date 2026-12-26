@@ -28,6 +28,7 @@
 
   <section id="editorSection" class="editor-section" hidden>
 
+    <div class="photo-pane" id="photoPane">
     <div class="compare-stage" id="compareStage">
       <canvas id="beforeCanvas"></canvas>
       <canvas id="afterCanvas"></canvas>
@@ -36,11 +37,14 @@
         <span>Before</span>
         <span>After</span>
       </div>
+      <span class="hold-hint" id="holdHint">Hold to magnify</span>
+    </div>
+    <canvas class="loupe" id="loupe" hidden aria-hidden="true"></canvas>
     </div>
     <input type="range" id="compareRange" class="visually-hidden" min="0" max="100" value="50" aria-label="Before and after comparison">
 
     <div class="profile-picker">
-      <p class="current-look">Look: <strong id="currentLook"></strong></p>
+      <p class="current-look"><strong id="currentLook"></strong> <span id="currentTagline"></span></p>
       <div class="brand-tabs" id="brandTabs"></div>
       <div id="profileRows"></div>
     </div>
@@ -60,11 +64,6 @@
             <div class="levels-handle" data-level="high" role="slider" tabindex="0" aria-label="Highs" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 2 22 20H2Z"/></svg></div>
           </div>
         </div>
-        <div class="levels-readout" aria-hidden="true">
-          <span>Darks <b data-readout="dark">0</b></span>
-          <span>Mids <b data-readout="mid">50</b></span>
-          <span>Highs <b data-readout="high">100</b></span>
-        </div>
       </div>
       <div class="control">
         <label for="softness">Softness</label>
@@ -77,7 +76,7 @@
         <output for="glow" id="glowVal">0</output>
       </div>
       <div class="control">
-        <label for="chromaticAberration">Chromatic Aberration</label>
+        <label for="chromaticAberration" title="Chromatic aberration">Aberration</label>
         <input type="range" id="chromaticAberration" min="0" max="100" value="0">
         <output for="chromaticAberration" id="chromaticAberrationVal">0</output>
       </div>
@@ -86,9 +85,8 @@
         <input type="range" id="lightLeaks" min="0" max="100" value="0">
         <output for="lightLeaks" id="lightLeaksVal">0</output>
       </div>
-      <div class="control">
+      <div class="control era-control">
         <label for="era">Era</label>
-        <output for="era" id="eraVal"></output>
         <input type="range" id="era" min="0" max="4" step="1" value="4" aria-label="Era">
         <div class="era-ticks" id="eraTicks" aria-hidden="true"></div>
       </div>

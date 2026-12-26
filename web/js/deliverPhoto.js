@@ -1,8 +1,13 @@
-// Hands a finished photo to the user. Web pages can't write to Photos directly,
-// so phones get the share sheet ("Save Image") or, on plain http where sharing
-// is unavailable, the photo itself to touch and hold. Computers download it.
+// Hands a finished photo to the user. On iPhone a download lands in Files, and
+// web pages can't write to Photos directly, so iPhones get the share sheet
+// ("Save Image") or, on plain http where sharing is unavailable, the photo itself
+// to touch and hold. On Android a download already appears in the gallery app.
 
-const isPhone = matchMedia("(hover: none) and (pointer: coarse)").matches;
+const userAgent = navigator.userAgent;
+const isAndroid = /Android/i.test(userAgent);
+const isIOS =
+  /iPhone|iPad|iPod/.test(userAgent) ||
+  (userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1); // iPads say they are Macs
 
 const dialog = document.getElementById("photoDialog");
 const image = document.getElementById("photoResult");
@@ -54,9 +59,11 @@ function showDialog(file, canShare) {
 
 // Resolves to the message to show under the Save button.
 export async function deliverPhoto(blob, filename) {
-  if (!isPhone) {
+  if (!isIOS) {
     download(blob, filename);
-    return "Saved to your downloads.";
+    return isAndroid
+      ? "Saved. Look in Downloads in your photos app."
+      : "Saved to your downloads.";
   }
   const file = new File([blob], filename, { type: blob.type });
   const canShare = !!navigator.canShare?.({ files: [file] });

@@ -304,11 +304,29 @@ to not reintroduce:
 unsupported format) surface as a message in `#uploadError` rather than
 failing silently.
 
+## Photo pane
+
+The photo is pinned (`.photo-pane`, `position: sticky`) and at most 42% of the
+screen high, so it stays visible at every control. Controls are one line each to
+suit: keep new ones to a single row.
+
+Gestures on the photo: drag or tap moves the before/after line, and holding for
+280ms opens the magnifier. It sits on the side of the screen away from the finger.
+
+**Magnifier** (`loupe.js`, `loupeWorker.js`): shows the preview enlarged at once,
+then a full-resolution tile over it. `renderRegion()` processes only that tile
+(about 335px square, 16-39ms on a Mac) plus the few surrounding pixels the
+effects read (`effectReach()`). Tiles match a full render exactly, apart from
+rounding, and small differences with Glow, whose layer comes from the preview.
+Any new effect must accept a position within the full photo, or tiles will be
+wrong. The worker holds the decoded photo and is ended 10 seconds after last use.
+Without worker canvases (iOS before 16.4) only the enlarged preview shows.
+
 ## Before/after compare
 
 Two canvases stacked (`beforeCanvas` = untouched decode, `afterCanvas` =
 pipeline output), the top one clipped via CSS `clip-path` driven by a
-`--split` custom property. Draggable directly on the image (pointer events)
+`--split` custom property. Draggable directly on the image (see above)
 and via a visually-hidden range input for keyboard accessibility — both stay
 in sync.
 
@@ -345,12 +363,13 @@ photo's aspect ratio (`fitCanvasToPixelBudget` in `app.js`):
   "original resolution" and "under 16MP" are the same file. Only very-high-
   resolution captures (48MP mode) get scaled down, proportionally,
   to fit - see the Playwright-verified numbers in `CLAUDE.md`.
-- **Where the photo goes** (`deliverPhoto.js`): phones should end up in Photos,
-  which a web page can't write to directly. On https the share sheet opens
+- **Where the photo goes** (`deliverPhoto.js`): on iPhone it should end up in
+  Photos, which a web page can't write to directly. On https the share sheet opens
   ("Save Image"). On plain http, such as the Mac's Wi-Fi address,
   `navigator.share` does not exist, so the photo is shown to touch and hold.
   If Safari refuses to share because the render outlasted the tap, the same
-  screen offers a fresh Save to Photos button. Computers download the file.
+  screen offers a fresh Save to Photos button. Android and
+  computers download the file; on Android that shows in the gallery app.
 - EXIF orientation is handled via `createImageBitmap(file, { imageOrientation:
   "from-image" })`, so portrait photos taken on an iPhone come in upright.
 

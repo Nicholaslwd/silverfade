@@ -171,6 +171,10 @@ the radius by image size so preview and export match.
 **Size**: multiply every pixel size (shift, radius, shrink factor) by
 `effectScale(width, height)`, or the 0.3MP preview and the save won't match.
 
+**Magnifier**: it renders only a small part of the photo with `renderRegion()`. An
+effect that reads neighbouring pixels or its position must take the `frame`
+argument and be counted in `effectReach()`; canvas drawing is offset for you.
+
 **Performance**: any per-pixel loop you add runs once per render at the
 ~0.3MP preview size (`app.js`'s `updatePreview`, triggered on
 slider `change`/release - not continuously while dragging, see

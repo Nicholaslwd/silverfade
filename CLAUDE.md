@@ -35,8 +35,10 @@ web/
     exportPhoto.js       full-size render + JPEG encode for Save
     renderWorker.js      worker entry point: runs preview renders and exports
     renderer.js          page side: sends work to the workers, falls back to the page
+    loupe.js             press-and-hold magnifier (page side)
+    loupeWorker.js       renders full-resolution tiles for the magnifier
     levels.js            the three-arrow Levels control
-    deliverPhoto.js      share sheet / touch-and-hold on phones, download on computers
+    deliverPhoto.js      share sheet / touch-and-hold on iPhone, download elsewhere
     app.js               DOM wiring only: upload, profile buttons, sliders, compare drag, save
 ```
 
@@ -109,6 +111,8 @@ only touch `presets.js` (data) or `effects.js`/`pixelPass.js` (math) — not
   its memory. Code reached from `pipeline.js` or `exportPhoto.js` must not
   touch `document`; use `createCanvas()`. Browsers without worker canvases
   (iOS before 16.4) render on the page, so test that path too.
+- **The photo stays pinned and controls stay one line each** — see `notes/spec.md`
+  "Photo pane", which also covers the magnifier and what new effects must support.
 - **A 3D color LUT was researched and not implemented** — see
   `notes/spec.md` "Resolution handling".
 - **File input must stay in the layout** (`.visually-hidden` CSS, not the
@@ -172,7 +176,7 @@ examples.
 There's no test suite (small enough app that it isn't warranted). To verify
 UI changes, serve `web/` and drive it with a headless browser (Playwright
 works; install once via `npx playwright install webkit chromium`, and always
-test in WebKit because the target is iPhone Safari) — upload a test
+test both: WebKit for iPhone, Chromium for Android) — upload a test
 image, click through profiles, exercise sliders, check `console --errors`/
 `page.on('pageerror')` for nothing thrown, and actually look at a screenshot.
 Don't declare a visual change done without seeing it rendered.
