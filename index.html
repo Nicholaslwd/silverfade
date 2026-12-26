@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14110f">
+<title>Silverfade</title>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header class="app-header">
+  <h1>Silverfade</h1>
+  <p class="tagline">Film looks, processed on your device.</p>
+</header>
+
+<main>
+  <section id="uploadSection" class="upload-section">
+    <label for="fileInput" class="dropzone" id="dropzone">
+      <svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true">
+        <path fill="currentColor" d="M12 3a1 1 0 0 1 1 1v9.59l2.3-2.3a1 1 0 1 1 1.4 1.42l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.42l2.3 2.3V4a1 1 0 0 1 1-1Z M5 18a1 1 0 0 1 1 1v1h12v-1a1 1 0 1 1 2 0v2a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1Z"/>
+      </svg>
+      <span class="dropzone-title">Choose or take a photo</span>
+      <span class="dropzone-sub">Nothing leaves your phone</span>
+    </label>
+    <input type="file" id="fileInput" accept="image/*" class="visually-hidden">
+    <p class="upload-error" id="uploadError" aria-live="polite"></p>
+  </section>
+
+  <section id="editorSection" class="editor-section" hidden>
+
+    <div class="compare-stage" id="compareStage">
+      <canvas id="beforeCanvas"></canvas>
+      <canvas id="afterCanvas"></canvas>
+      <div class="compare-divider" id="compareDivider"></div>
+      <div class="compare-labels">
+        <span>Before</span>
+        <span>After</span>
+      </div>
+    </div>
+    <input type="range" id="compareRange" class="visually-hidden" min="0" max="100" value="50" aria-label="Before and after comparison">
+
+    <div class="profile-picker">
+      <p class="current-look">Look: <strong id="currentLook"></strong></p>
+      <div class="brand-tabs" id="brandTabs"></div>
+      <div id="profileRows"></div>
+    </div>
+
+    <div class="controls">
+      <div class="control">
+        <label for="strength">Strength</label>
+        <input type="range" id="strength" min="0" max="100" value="100">
+        <output for="strength" id="strengthVal">100</output>
+      </div>
+      <div class="levels" id="levels" role="group" aria-label="Levels">
+        <span class="levels-title">Levels</span>
+        <div class="levels-touch">
+          <div class="levels-bar">
+            <div class="levels-handle" data-level="dark" role="slider" tabindex="0" aria-label="Darks" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 2 22 20H2Z"/></svg></div>
+            <div class="levels-handle" data-level="mid" role="slider" tabindex="0" aria-label="Mids" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 2 22 20H2Z"/></svg></div>
+            <div class="levels-handle" data-level="high" role="slider" tabindex="0" aria-label="Highs" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 2 22 20H2Z"/></svg></div>
+          </div>
+        </div>
+        <div class="levels-readout" aria-hidden="true">
+          <span>Darks <b data-readout="dark">0</b></span>
+          <span>Mids <b data-readout="mid">50</b></span>
+          <span>Highs <b data-readout="high">100</b></span>
+        </div>
+      </div>
+      <div class="control">
+        <label for="softness">Softness</label>
+        <input type="range" id="softness" min="0" max="100" value="0">
+        <output for="softness" id="softnessVal">0</output>
+      </div>
+      <div class="control">
+        <label for="glow">Glow</label>
+        <input type="range" id="glow" min="0" max="100" value="0">
+        <output for="glow" id="glowVal">0</output>
+      </div>
+      <div class="control">
+        <label for="chromaticAberration">Chromatic Aberration</label>
+        <input type="range" id="chromaticAberration" min="0" max="100" value="0">
+        <output for="chromaticAberration" id="chromaticAberrationVal">0</output>
+      </div>
+      <div class="control">
+        <label for="lightLeaks">Light Leaks</label>
+        <input type="range" id="lightLeaks" min="0" max="100" value="0">
+        <output for="lightLeaks" id="lightLeaksVal">0</output>
+      </div>
+      <div class="control">
+        <label for="era">Era</label>
+        <output for="era" id="eraVal"></output>
+        <input type="range" id="era" min="0" max="4" step="1" value="4" aria-label="Era">
+        <div class="era-ticks" id="eraTicks" aria-hidden="true"></div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button type="button" id="saveBtn" class="btn btn-primary">Save photo</button>
+      <button type="button" id="resetBtn" class="btn">Reset</button>
+      <button type="button" id="newPhotoBtn" class="btn">New photo</button>
+    </div>
+    <p class="save-note" id="saveNote" aria-live="polite"></p>
+  </section>
+</main>
+
+<footer class="app-footer">
+  <p>All editing happens locally in your browser. Your photo is never uploaded.</p>
+</footer>
+
+<dialog class="photo-dialog" id="photoDialog" aria-label="Your photo is ready">
+  <p id="photoHint" tabindex="-1" autofocus></p>
+  <img id="photoResult" alt="Your finished photo">
+  <div class="actions">
+    <button type="button" id="photoShareBtn" class="btn btn-primary">Save to Photos</button>
+    <button type="button" id="photoDownloadBtn" class="btn">Download instead</button>
+    <button type="button" id="photoCloseBtn" class="btn">Close</button>
+  </div>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
