@@ -79,7 +79,8 @@ General shapes:
 - `shadowEdge`/`highlightEdge` are luminance (0–1) thresholds, not pixel
   values — weight is 1 at the extreme and falls off linearly to the edge.
 - `hues` points blend smoothly and wrap past 360. Skin sits around 15-35°: keep
-  its multiplier below 1 in vivid looks, or faces turn orange.
+  its multiplier below 1 in vivid looks, or faces turn orange. Deep blue skies sit around 215°: keep that below 1 too in
+  vivid looks, or they turn electric blue.
 - Keep `satBase` and `hues` multipliers within about 0.7-1.4.
 
 ## Adding or tuning an Era

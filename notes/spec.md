@@ -51,17 +51,29 @@ looks tuned on prints turned harsh on phone photos. The base closes that gap:
 - **Tone**: blacks lifted and slightly cool, whites cream.
 - **Colour**: the stronger a color, the more it is held back. Skin barely changes;
   the strongest colors lose about half.
+- **Foliage**: yellow-greens lose more color and move slightly toward green, because
+  phones render leaves much brighter than prints do. Based on one print.
+- **Sky**: cream whites take blue away, which turned pale blue skies mint green, so
+  pale sky colors get some of it back (`SKY_BLUE`, `SKY_GREEN`).
+- **Shadows**: deep shadows lose color (`SHADOW_CALM`), so black clothes stay black
+  instead of turning navy.
+- **Night**: a look's shadow tint fades toward pure black (`BLACK_TINT`), so night
+  skies stay black instead of turning brown, green or plum.
+
+Whites must not lean green: phone skies are a cool white, so the base keeps red above
+green in the highlights. Check looks on an overcast sky, a clear
+sky, a deep blue sky, a night sky, snow, dark clothes and foliage as well as on faces, in light and in shade.
 
 It was measured from three prints, six phone photos and one video frame. Averages over the
 19 colour looks, comparing the phone photos before and after with the prints:
 
 | 0-255 scale | Prints | Phone, before | Phone, now |
 |---|---|---|---|
-| Darkest tones | 22.2 | 16.9 | 20.9 |
-| Coolness of the blacks | 4.8 | 2.0 | 5.6 |
-| Brightest tones | 209.3 | 223.9 | 222.0 |
-| Warmth of the whites | 23.8 | 19.8 | 25.2 |
-| Strongest colours | 70.3 | 102.8 | 79.7 |
+| Darkest tones | 22.2 | 16.9 | 20.1 |
+| Coolness of the blacks | 4.8 | 2.0 | 4.0 |
+| Brightest tones | 209.3 | 223.9 | 219.6 |
+| Warmth of the whites | 23.8 | 19.8 | 26.5 |
+| Strongest colours | 70.3 | 102.8 | 78.9 |
 
 The base is part of the look, so Strength 0 still gives the untouched photo. It
 assumes a phone photo; a scan of an old print goes through it too and comes out a

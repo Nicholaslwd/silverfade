@@ -49,8 +49,8 @@ export const PROFILES = [
     tagline: "Vivid colour for landscapes",
     curve: [[0, 0], [32, 20], [96, 88], [160, 174], [224, 238], [255, 255]],
     satBase: 1.38,
-    hues: [[0, 1, 0], [25, 0.8, 0], [60, 0.98, 0], [120, 1.1, 0], [220, 1.08, 4]],
-    splitTone: { shadowTint: [0, -2, 3], shadowEdge: 0.35, highlightTint: [0, 0, 0], highlightEdge: 0.65 }
+    hues: [[0, 0.95, 0], [14, 0.78, 0], [32, 0.8, 0], [60, 0.98, 0], [120, 1.1, 0], [215, 0.86, 2], [260, 1, 2]],
+    splitTone: { shadowTint: [0, 0, 0], shadowEdge: 0.35, highlightTint: [0, 0, 0], highlightEdge: 0.65 }
   },
   {
     id: "chiffon",
@@ -86,7 +86,7 @@ export const PROFILES = [
     curve: [[0, 0], [32, 20], [96, 86], [160, 168], [224, 234], [255, 252]],
     satBase: 0.96,
     hues: [[0, 1.08, -4], [60, 0.85, 0], [120, 0.8, 14], [200, 0.9, -8], [300, 0.9, 0]],
-    splitTone: { shadowTint: [-7, 4, 4], shadowEdge: 0.5, highlightTint: [5, -2, 3], highlightEdge: 0.55 }
+    splitTone: { shadowTint: [-7, 4, 4], shadowEdge: 0.5, highlightTint: [2, 0, 2], highlightEdge: 0.55 }
   },
   {
     id: "amber-album",
@@ -96,7 +96,7 @@ export const PROFILES = [
     curve: [[0, 6], [32, 36], [96, 100], [160, 166], [224, 224], [255, 246]],
     satBase: 1.02,
     hues: [[0, 1.1, 0], [40, 1.12, 0], [120, 0.85, -8], [210, 0.82, -8]],
-    splitTone: { shadowTint: [5, 1, -3], shadowEdge: 0.5, highlightTint: [10, 3, -16], highlightEdge: 0.4 }
+    splitTone: { shadowTint: [5, 1, -3], shadowEdge: 0.5, highlightTint: [12, 2, -13], highlightEdge: 0.4 }
   },
   {
     id: "matinee",
@@ -123,9 +123,9 @@ export const PROFILES = [
     tagline: "Punchy, saturated slide-film look",
     curve: [[0, 0], [24, 8], [96, 78], [160, 184], [224, 238], [255, 255]],
     satBase: 1.25,
-    hues: [[0, 1.1, 0], [25, 0.86, 0], [60, 1, 0], [120, 1.08, 0], [240, 1.08, 0], [300, 1, 0]],
+    hues: [[0, 1, 0], [14, 0.84, 0], [32, 0.86, 0], [60, 1, 0], [120, 1.08, 0], [215, 0.86, 0], [260, 1, 0]],
     splitTone: {
-      shadowTint: [-4, -2, 8],
+      shadowTint: [-2, 0, 3],
       shadowEdge: 0.35,
       highlightTint: [0, 0, 0],
       highlightEdge: 0.65
@@ -205,7 +205,7 @@ export const PROFILES = [
     curve: [[0, 10], [32, 26], [96, 88], [160, 170], [224, 234], [255, 248]],
     satBase: 0.84,
     hues: [[0, 1.2, 0], [120, 0.85, 0], [210, 0.85, 0]],
-    splitTone: { shadowTint: [4, 1, -3], shadowEdge: 0.5, highlightTint: [8, 4, -10], highlightEdge: 0.5 }
+    splitTone: { shadowTint: [4, 1, -3], shadowEdge: 0.5, highlightTint: [9, 2, -7], highlightEdge: 0.5 }
   },
   {
     id: "gallery-white",
@@ -214,7 +214,7 @@ export const PROFILES = [
     tagline: "Bright shadows, rosy tint",
     curve: [[0, 8], [32, 46], [96, 110], [160, 172], [224, 228], [255, 252]],
     satBase: 0.96,
-    splitTone: { shadowTint: [5, 0, 1], shadowEdge: 1, highlightTint: [5, -1, 0], highlightEdge: 0 }
+    splitTone: { shadowTint: [5, 1, -1], shadowEdge: 1, highlightTint: [4, 1, 0], highlightEdge: 0 }
   },
   {
     id: "overcast",
@@ -233,7 +233,7 @@ export const PROFILES = [
     tagline: "Late-sun warmth",
     curve: [[0, 4], [32, 32], [96, 98], [160, 166], [224, 226], [255, 248]],
     satBase: 1.0,
-    splitTone: { shadowTint: [6, 1, -6], shadowEdge: 1, highlightTint: [14, 5, -22], highlightEdge: 0 }
+    splitTone: { shadowTint: [6, 1, -6], shadowEdge: 1, highlightTint: [17, 3, -18], highlightEdge: 0 }
   },
   {
     id: "harbour",
@@ -261,8 +261,8 @@ export const PROFILES = [
     tagline: "Rich travel colour",
     curve: [[0, 0], [32, 21], [96, 88], [160, 167], [224, 232], [255, 252]],
     satBase: 1.2,
-    hues: [[0, 1.12, 0], [25, 0.95, 0], [60, 1.05, 0], [120, 0.95, 0], [220, 1.15, 0]],
-    splitTone: { shadowTint: [2, 0, 0], shadowEdge: 0.4, highlightTint: [7, 2, -8], highlightEdge: 0.4 }
+    hues: [[0, 1.05, 0], [14, 0.88, 0], [32, 0.94, 0], [60, 1.05, 0], [120, 0.95, 0], [215, 0.95, 0], [260, 1.05, 0]],
+    splitTone: { shadowTint: [1, 1, -2], shadowEdge: 0.4, highlightTint: [8, 1, -5], highlightEdge: 0.4 }
   },
   {
     id: "front-page",

@@ -14,9 +14,9 @@ function curveAt(points, x) {
 // brings them close to a color print before a look is applied: lifted, slightly
 // cool blacks and cream whites. Measured from real prints; see notes/spec.md.
 const FILM_BASE = {
-  r: [[0, 14], [32, 39], [96, 97], [160, 159], [224, 220], [255, 243]],
-  g: [[0, 13], [32, 38], [96, 97], [160, 159], [224, 219], [255, 241]],
-  b: [[0, 19], [32, 43], [96, 98], [160, 156], [224, 211], [255, 230]]
+  r: [[0, 13], [32, 38], [96, 97], [160, 160], [224, 221], [255, 243]],
+  g: [[0, 14], [32, 38], [96, 97], [160, 158], [224, 216], [255, 237]],
+  b: [[0, 19], [32, 42], [96, 98], [160, 155], [224, 209], [255, 228]]
 };
 
 function buildToneLUT(base, curve) {
