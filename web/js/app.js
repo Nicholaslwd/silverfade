@@ -1,0 +1,319 @@
+import { PROFILES, getProfile, ERAS, DEFAULT_ERA_INDEX, getEra } from "./presets.js";
+import { decodePhoto, fitCanvasToPixelBudget } from "./canvas.js";
+import { deliverPhoto } from "./deliverPhoto.js";
+import { createLevelsControl } from "./levels.js";
+import { renderExport, renderPreview } from "./renderer.js";
+
+// Editing uses a small copy so each change shows quickly. Save renders again
+// from the original file at full size (see exportPhoto.js).
+const PREVIEW_MAX_PIXELS = 300_000; // ~0.3MP
+const SLIDER_IDS = ["strength", "softness", "glow", "chromaticAberration", "lightLeaks"];
+
+const uploadSection = document.getElementById("uploadSection");
+const editorSection = document.getElementById("editorSection");
+const dropzone = document.getElementById("dropzone");
+const fileInput = document.getElementById("fileInput");
+const uploadError = document.getElementById("uploadError");
+
+const compareStage = document.getElementById("compareStage");
+const beforeCanvas = document.getElementById("beforeCanvas");
+const afterCanvas = document.getElementById("afterCanvas");
+const compareRange = document.getElementById("compareRange");
+
+const saveBtn = document.getElementById("saveBtn");
+const resetBtn = document.getElementById("resetBtn");
+const newPhotoBtn = document.getElementById("newPhotoBtn");
+const saveNote = document.getElementById("saveNote");
+
+const brandTabs = document.getElementById("brandTabs");
+const profileRows = document.getElementById("profileRows");
+const currentLook = document.getElementById("currentLook");
+
+const eraSlider = document.getElementById("era");
+const eraVal = document.getElementById("eraVal");
+const eraTicks = document.getElementById("eraTicks");
+
+const levelsControl = createLevelsControl(document.getElementById("levels"), updatePreview);
+
+const DEFAULT_SLIDERS = { strength: 100, softness: 0, glow: 0, chromaticAberration: 0, lightLeaks: 0 };
+
+const state = {
+  file: null,
+  sourcePreview: null,
+  profileId: PROFILES[0].id,
+  eraId: ERAS[DEFAULT_ERA_INDEX].id,
+  dyeShiftStrength: ERAS[DEFAULT_ERA_INDEX].dyeShiftStrength
+};
+
+// One render at a time. Changes made meanwhile are merged into a single
+// follow-up render with the newest settings.
+let rendering = false;
+let renderAgain = false;
+async function updatePreview() {
+  renderAgain = true;
+  if (rendering) return;
+  rendering = true;
+  try {
+    while (renderAgain && state.sourcePreview) {
+      renderAgain = false;
+      const source = state.sourcePreview;
+      const image = await renderPreview(source, currentSettings());
+      if (source === state.sourcePreview) {
+        afterCanvas.width = image.width;
+        afterCanvas.height = image.height;
+        afterCanvas.getContext("2d").drawImage(image, 0, 0);
+      }
+      image.close?.();
+    }
+  } finally {
+    rendering = false;
+  }
+}
+
+function currentSettings() {
+  return {
+    profile: getProfile(state.profileId),
+    dyeShiftStrength: state.dyeShiftStrength,
+    age: getEra(state.eraId).age,
+    strength: Number(document.getElementById("strength").value),
+    levels: levelsControl.get(),
+    softness: Number(document.getElementById("softness").value),
+    glow: Number(document.getElementById("glow").value),
+    chromaticAberration: Number(document.getElementById("chromaticAberration").value),
+    lightLeaks: Number(document.getElementById("lightLeaks").value)
+  };
+}
+
+async function loadFile(file) {
+  if (!file || !file.type.startsWith("image/")) return;
+  uploadError.textContent = "";
+
+  let bitmap;
+  try {
+    bitmap = await decodePhoto(file);
+  } catch (err) {
+    uploadError.textContent = "Couldn't open that photo - try a different one.";
+    return;
+  }
+
+  state.file = file;
+  state.sourcePreview = fitCanvasToPixelBudget(bitmap, PREVIEW_MAX_PIXELS);
+  bitmap.close();
+
+  const { width, height } = state.sourcePreview;
+  beforeCanvas.width = width;
+  beforeCanvas.height = height;
+  beforeCanvas.getContext("2d").drawImage(state.sourcePreview, 0, 0);
+  compareStage.style.aspectRatio = `${width} / ${height}`;
+  setSplit(0.5);
+
+  uploadSection.hidden = true;
+  editorSection.hidden = false;
+  saveNote.textContent = "";
+  updatePreview();
+}
+
+function buildProfilePickers() {
+  for (const brand of new Set(PROFILES.map((p) => p.brand))) {
+    const tab = document.createElement("button");
+    tab.type = "button";
+    tab.className = "brand-tab";
+    tab.dataset.brand = brand;
+    tab.textContent = brand;
+    tab.addEventListener("click", () => showBrand(brand));
+    brandTabs.appendChild(tab);
+
+    // One row per brand: its colour looks first, then its black and white.
+    const row = document.createElement("div");
+    row.className = "profile-row";
+    row.dataset.brand = brand;
+    const inBrand = PROFILES.filter((p) => p.brand === brand);
+    for (const profile of [...inBrand.filter((p) => !p.monochrome), ...inBrand.filter((p) => p.monochrome)]) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "profile-btn";
+      btn.dataset.id = profile.id;
+      btn.innerHTML = `<span class="profile-name">${profile.name}</span><span class="profile-tagline">${profile.tagline}</span>`;
+      btn.addEventListener("click", () => selectProfile(profile.id));
+      row.appendChild(btn);
+    }
+    profileRows.appendChild(row);
+  }
+  selectProfile(PROFILES[0].id);
+}
+
+function showBrand(brand) {
+  for (const tab of brandTabs.children) {
+    const active = tab.dataset.brand === brand;
+    tab.classList.toggle("active", active);
+    tab.setAttribute("aria-pressed", String(active));
+  }
+  for (const row of profileRows.children) row.hidden = row.dataset.brand !== brand;
+}
+
+function selectProfile(id) {
+  const profile = getProfile(id);
+  state.profileId = profile.id;
+  currentLook.textContent = profile.name;
+  showBrand(profile.brand);
+  document.querySelectorAll(".profile-btn").forEach((btn) => {
+    const active = btn.dataset.id === id;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+  updatePreview();
+}
+
+function buildEraTicks() {
+  for (const era of ERAS) {
+    const span = document.createElement("span");
+    span.textContent = era.name;
+    span.title = era.tagline;
+    eraTicks.appendChild(span);
+  }
+}
+
+function applyEraByIndex(index) {
+  const era = ERAS[index];
+  if (!era) return;
+  state.eraId = era.id;
+  state.dyeShiftStrength = era.dyeShiftStrength;
+  eraVal.textContent = era.name;
+  eraTicks.querySelectorAll("span").forEach((tick, i) => {
+    tick.classList.toggle("active", i === index);
+  });
+}
+
+function wireEraSlider() {
+  // The thumb position and tick/label highlight update instantly on every
+  // "input" event (native browser behavior + cheap DOM text/class writes -
+  // free, no re-render) so dragging always feels responsive regardless of
+  // how long a render takes. The actual image re-render only happens once,
+  // on "change" (fires once, when the drag/tap ends) - see wireSliders for
+  // why this matters more than any resolution/canvas optimization does.
+  eraSlider.addEventListener("input", () => {
+    applyEraByIndex(Number(eraSlider.value));
+  });
+  eraSlider.addEventListener("change", () => {
+    updatePreview();
+  });
+}
+
+function setSplit(fraction) {
+  const clamped = Math.min(1, Math.max(0, fraction));
+  compareStage.style.setProperty("--split", `${(clamped * 100).toFixed(2)}%`);
+  compareRange.value = String(Math.round(clamped * 100));
+}
+
+function updateSplitFromPointer(e) {
+  const rect = compareStage.getBoundingClientRect();
+  if (rect.width === 0) return;
+  setSplit((e.clientX - rect.left) / rect.width);
+}
+
+function wireCompareDrag() {
+  compareStage.addEventListener("pointerdown", (e) => {
+    compareStage.setPointerCapture(e.pointerId);
+    updateSplitFromPointer(e);
+    compareStage.addEventListener("pointermove", updateSplitFromPointer);
+    compareStage.addEventListener(
+      "pointerup",
+      () => compareStage.removeEventListener("pointermove", updateSplitFromPointer),
+      { once: true }
+    );
+  });
+  compareRange.addEventListener("input", () => setSplit(Number(compareRange.value) / 100));
+}
+
+function syncSliderOutputs() {
+  for (const id of SLIDER_IDS) {
+    document.getElementById(`${id}Val`).textContent = document.getElementById(id).value;
+  }
+}
+
+function wireSliders() {
+  // Deliberately asymmetric: "input" (fires continuously while dragging)
+  // only updates the live number readout - cheap text, never blocked by
+  // the render pipeline, so the thumb always tracks the touch exactly.
+  // The image itself only re-renders once, on "change" (fires once, when
+  // the drag/tap ends). Re-rendering on every "input" event was tried
+  // first and still felt sluggish on a real phone even after the
+  // willReadFrequently/resolution fixes - because *any* main-thread work
+  // competing with the drag gesture reads as lag, no matter how fast that
+  // work is. Don't reintroduce a render on "input".
+  for (const id of SLIDER_IDS) {
+    const input = document.getElementById(id);
+    const output = document.getElementById(`${id}Val`);
+    input.addEventListener("input", () => {
+      output.textContent = input.value;
+    });
+    input.addEventListener("change", () => {
+      updatePreview();
+    });
+  }
+}
+
+function wireUpload() {
+  fileInput.addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (file) loadFile(file);
+  });
+  dropzone.addEventListener("dragover", (e) => e.preventDefault());
+  dropzone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    const file = e.dataTransfer.files[0];
+    if (file) loadFile(file);
+  });
+}
+
+function wireActions() {
+  saveBtn.addEventListener("click", async () => {
+    if (!state.file) return;
+    saveBtn.disabled = true;
+    saveNote.textContent = "Saving full-size photo…";
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const filename = `silverfade-${state.profileId}-${stamp}.jpg`;
+    try {
+      const blob = await renderExport(state.file, currentSettings());
+      saveNote.textContent = await deliverPhoto(blob, filename);
+    } catch (err) {
+      console.error(err);
+      saveNote.textContent = "Could not save photo - please try again.";
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
+
+  resetBtn.addEventListener("click", () => {
+    for (const id of SLIDER_IDS) {
+      document.getElementById(id).value = String(DEFAULT_SLIDERS[id]);
+    }
+    levelsControl.reset();
+    eraSlider.value = String(DEFAULT_ERA_INDEX);
+    applyEraByIndex(DEFAULT_ERA_INDEX);
+    syncSliderOutputs();
+    selectProfile(PROFILES[0].id); // also re-renders and shows its tab
+    // After the tab is visible: hidden rows ignore scrollLeft.
+    for (const row of profileRows.children) row.scrollLeft = 0;
+  });
+
+  newPhotoBtn.addEventListener("click", () => {
+    state.file = null;
+    state.sourcePreview = null;
+    fileInput.value = "";
+    uploadError.textContent = "";
+    editorSection.hidden = true;
+    uploadSection.hidden = false;
+    saveNote.textContent = "";
+  });
+}
+
+buildProfilePickers();
+buildEraTicks();
+applyEraByIndex(DEFAULT_ERA_INDEX);
+syncSliderOutputs();
+wireSliders();
+wireEraSlider();
+wireUpload();
+wireCompareDrag();
+wireActions();
