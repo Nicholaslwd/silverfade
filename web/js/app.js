@@ -367,3 +367,9 @@ wireEraSlider();
 wireUpload();
 wirePhotoGestures();
 wireActions();
+
+// Offline support. Off on localhost, so development always loads fresh files.
+// Browsers only offer it on https, so it is also absent on the Wi-Fi address.
+if ("serviceWorker" in navigator && location.hostname !== "localhost") {
+  navigator.serviceWorker.register("sw.js").catch((err) => console.warn("Offline support unavailable.", err));
+}

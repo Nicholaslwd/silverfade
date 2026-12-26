@@ -25,6 +25,8 @@ Then open `http://localhost:8000/`.
 web/
   index.html          structure + all controls
   css/styles.css       mobile-first dark theme
+  manifest.webmanifest, icons/   name, colours and icons for the installed app
+  sw.js                offline support: stores every app file under one version
   js/
     presets.js         profile + era DATA only (curves, split-tone, saturation, dyeShiftStrength) — no logic
     colorMath.js        generic color math: LUT builders, fast hue-sat scale, seeded RNG
@@ -113,6 +115,11 @@ only touch `presets.js` (data) or `effects.js`/`pixelPass.js` (math) — not
   (iOS before 16.4) render on the page, so test that path too.
 - **The photo stays pinned and controls stay one line each** — see `notes/spec.md`
   "Photo pane", which also covers the magnifier and what new effects must support.
+- **Installed app and offline** — add every new file in `web/` to `FILES` in
+  `sw.js`, or it will be missing offline. Release only with `scripts/publish.sh`,
+  which checks that list and sets the version; without a new version, people who
+  already have the app keep the old files. The publishing repository is separate
+  so this one's history stays private.
 - **A 3D color LUT was researched and not implemented** — see
   `notes/spec.md` "Resolution handling".
 - **File input must stay in the layout** (`.visually-hidden` CSS, not the
