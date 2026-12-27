@@ -1,6 +1,6 @@
 #!/bin/bash
 # Copies the last commit into the separate publishing repository as one new
-# commit, without this repository's history. Does not upload anything.
+# release commit. Does not upload anything.
 #   scripts/publish.sh /path/to/publishing-repo
 set -euo pipefail
 cd "$(dirname "$0")/.."

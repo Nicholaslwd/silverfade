@@ -117,7 +117,7 @@ only touch `presets.js` (data) or `effects.js`/`pixelPass.js` (math) — not
   `sw.js`, or it will be missing offline. Release only with `scripts/publish.sh`,
   which checks that list and sets the version; without a new version, people who
   already have the app keep the old files. The publishing repository is separate
-  so this one's history stays private.
+  from this one.
 - **A 3D color LUT was researched and not implemented** — see
   `notes/spec.md` "Resolution handling".
 - **File input must stay in the layout** (`.visually-hidden` CSS, not the
