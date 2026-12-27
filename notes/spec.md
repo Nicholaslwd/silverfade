@@ -32,9 +32,8 @@ Concretely, each profile here is three independent-per-pixel stages:
 2. **Split-tone** — a luminance-weighted color cast: a tint added in the
    shadows, a different tint added in the highlights, blended by how dark/
    bright the pixel already is.
-3. **Hue-selective saturation** — convert to HSL, scale saturation by a base
-   multiplier further modulated by a per-hue lookup table (e.g. "yellows and
-   oranges desaturate more than blues").
+3. **Saturation and hue** — scale saturation, optionally with a smooth per-hue
+   adjustment (`hues`). Vivid looks hold skin tones back so faces stay natural.
 
 None of this looks at neighboring pixels or image-wide statistics. The
 spatial effects (softness, glow, chromatic aberration, light leaks,
@@ -42,14 +41,43 @@ vignette/dust) are the opposite — they inherently depend on position or
 neighbors — and are kept in a separate module (`effects.js`) for that
 reason.
 
-### Why there's a "de-punch" step before grading
+### The film base
 
-Phone photos arrive already processed: the phone has added its own tone mapping,
-contrast and saturation before the file is written. Applying a profile straight on
-top would double up contrast and saturation. So a small, fixed, always-on
-**normalize pass** (`pixelPass.js`, `NORMALIZE_PULL`/`NORMALIZE_SAT`) pulls the
-image gently toward neutral *before* the profile curve runs, which is standard
-practice in color grading. The profiles are tuned with this step in place.
+Every look starts from the same **film base**, applied before the profile
+(`FILM_BASE` in `colorMath.js`, `DYE_LIMIT` in `pixelPass.js`). Phone photos have
+pure black, neutral white and very strong colour. Real color prints do not, and
+looks tuned on prints turned harsh on phone photos. The base closes that gap:
+
+- **Tone**: blacks lifted and slightly cool, whites cream.
+- **Colour**: the stronger a color, the more it is held back. Skin barely changes;
+  the strongest colors lose about half.
+- **Foliage**: yellow-greens lose more color and move slightly toward green, because
+  phones render leaves much brighter than prints do. Based on one print.
+- **Sky**: cream whites take blue away, which turned pale blue skies mint green, so
+  pale sky colors get some of it back (`SKY_BLUE`, `SKY_GREEN`).
+- **Shadows**: deep shadows lose color (`SHADOW_CALM`), so black clothes stay black
+  instead of turning navy.
+- **Night**: a look's shadow tint fades toward pure black (`BLACK_TINT`), so night
+  skies stay black instead of turning brown, green or plum.
+
+Whites must not lean green: phone skies are a cool white, so the base keeps red above
+green in the highlights. Check looks on an overcast sky, a clear
+sky, a deep blue sky, a night sky, snow, dark clothes and foliage as well as on faces, in light and in shade.
+
+It was measured from three prints, six phone photos and one video frame. Averages over the
+19 colour looks, comparing the phone photos before and after with the prints:
+
+| 0-255 scale | Prints | Phone, before | Phone, now |
+|---|---|---|---|
+| Darkest tones | 22.2 | 16.9 | 20.1 |
+| Coolness of the blacks | 4.8 | 2.0 | 4.0 |
+| Brightest tones | 209.3 | 223.9 | 219.6 |
+| Warmth of the whites | 23.8 | 19.8 | 26.5 |
+| Strongest colours | 70.3 | 102.8 | 78.9 |
+
+The base is part of the look, so Strength 0 still gives the untouched photo. It
+assumes a phone photo; a scan of an old print goes through it too and comes out a
+little softer than it needs to, so lower Strength for those.
 
 ### Known limitation: wide-gamut color
 
@@ -61,8 +89,10 @@ it would require wide-gamut canvas APIs with poor cross-browser support.
 
 ## Profiles
 
-57 profiles in three groups: **Silver Film** (21), **Pocket** (16) and
-**Rangefinder** (20).
+27 profiles in three groups: **Silver Film** (10), **Pocket** (7) and
+**Rangefinder** (10). The set is kept small on purpose, so add a look only by
+replacing one. Pocket has two colour looks and five black and white ones that share
+one punchy curve and differ only by lens filter.
 
 Profile names are original: a word that evokes the look, a place or a use
 (Newsstand Chrome for a muted documentary look). Never use a company's product or
@@ -76,56 +106,26 @@ profile name, or a variation of one.
 | Chiffon | Silver Film | Soft contrast, skin nudged toward yellow, blues kept rich |
 | True North | Silver Film | Faithful colour with harder tonality than the baseline |
 | Studio Key | Silver Film | Portrait colour, slightly enhanced contrast, calmer reds |
-| Studio Fill | Silver Film | Soft gradation, open shadows, calmer reds |
 | Drugstore Roll | Silver Film | High contrast, cyan-green shadows, magenta highlights, greens toward cyan |
 | Amber Album | Silver Film | Amber highlights, rich detailed shadows, gentle contrast |
 | Matinee | Silver Film | Lowest contrast, low saturation, blues toward cyan |
-| Gunmetal | Silver Film | Low saturation with high contrast |
-| Blossom Season | Silver Film | The strongest colour and contrast of the group, softer ends, cooler blues |
 | Silver Thread | Silver Film | Crisp black and white with rich shadow detail |
-| Silver Thread Yellow | Silver Film | Slightly more contrast, darker blues |
-| Silver Thread Red | Silver Film | Much more contrast, very dark blues and greens |
-| Silver Thread Green | Silver Film | Darker reds and skin, lighter foliage |
-| Plain Grey | Silver Film | Standard black and white, flatter than Silver Thread |
-| Plain Grey Yellow | Silver Film | Slightly more contrast, darker blues |
-| Plain Grey Red | Silver Film | More contrast, very dark blues |
-| Plain Grey Green | Silver Film | Darker reds and skin |
-| Tea Stain | Silver Film | Sepia toned |
 | Positivo | Pocket | Punchy slide-film S-curve, deep blacks, cooler shadows, bold saturated reds |
-| Hard Coal | Pocket | Full desaturation to luminance, steep contrast, true crushed black point |
-| Pocket Daily | Pocket | Neutral, very slightly cool |
-| Neon Kiosk | Pocket | Pocket Daily with saturation and contrast pushed |
 | Negativo | Pocket | Lifted, muted; reds toward vermilion, greens toward blue, warm highlights |
-| Tin Roof | Pocket | Low saturation, high contrast |
-| Attic Box | Pocket | Lifted blacks, dull whites, warm highlights over cool shadows |
-| Wrong Chemistry | Pocket | Yellow-green highlights, blue shadows, hard contrast |
-| Every Shadow | Pocket | Compressed range with strong colour; no local contrast effect |
-| Late Show | Pocket | Warm highlights, reds and blues still clear |
-| Subway Reel | Pocket | Cool green highlights, overall cold |
-| Pavement | Pocket | Standard black and white |
-| Soft Ash | Pocket | Lifted shadows, gentle highlights |
-| Midnight Ink | Pocket | Crushed blacks and blown whites; no grain |
-| Concrete | Pocket | Harder curve than Pavement, softer than Hard Coal |
-| Gravel | Pocket | Nostalgic tone, held highlights and shadows; no grain |
+| Red B&W | Pocket | Red filter: very dark skies and foliage, light skin and brick |
+| Blue B&W | Pocket | Blue filter: pale skies, dark reds, skin and foliage |
+| Green B&W | Pocket | Green filter: lighter foliage, darker skin and reds |
+| Yellow B&W | Pocket | Yellow filter: slightly darker skies, natural skin |
+| Orange B&W | Pocket | Orange filter: between Yellow and Red |
 | House Blend | Rangefinder | Balanced, slightly richer reds, calmer greens |
-| Open Window | Rangefinder | Natural colour, gentle contrast |
-| Market Day | Rangefinder | Dynamic and lively, reds strongest |
 | Repertory | Rangefinder | High contrast, soft saturation, warm slightly washed colour, strong reds |
 | Gallery White | Rangefinder | Bright shadows, natural colour, subtle reddish tint |
-| Curtain Call | Rangefinder | High contrast, strong saturation, slight magenta tint |
 | Overcast | Rangefinder | Muted palette, subtle contrast |
-| Cold Linen | Rangefinder | Muted saturation, cool blue cast |
 | Golden Hour | Rangefinder | Warm golden glow |
 | Harbour | Rangefinder | Blue-green shades with warm highlights |
 | First Reel | Rangefinder | Warm, gentle contrast, smooth highlights |
-| Clean Slate | Rangefinder | Subtle contrast, clean colour, controlled highlights |
 | Saffron Road | Rangefinder | Saturated primaries, warm skin, deep shadows |
-| Morning Paper | Rangefinder | Natural, understated black and white |
 | Front Page | Rangefinder | Brighter highlights, harder tones |
-| Sterling | Rangefinder | Bright midtones, clean whites |
-| Blueprint | Rangefinder | Cold blue toning |
-| Aubergine | Rangefinder | Selenium toning: purple-brown shadows, near-neutral highlights |
-| Old Letter | Rangefinder | Sepia toning, paler than Tea Stain |
 | Backstage | Rangefinder | Soft contrast, off-white highlights |
 
 Each profile's curve points, tints and hue adjustments live in
@@ -133,7 +133,7 @@ Each profile's curve points, tints and hue adjustments live in
 and by eye, so treat the described character, not the numbers, as the spec.
 
 Limits: profiles are per-pixel, so they have no grain and no local contrast
-effect. The plain black and white looks are deliberately close to each other.
+effect.
 
 ## Controls
 
@@ -142,8 +142,12 @@ effect. The plain black and white looks are deliberately close to each other.
   white ones. Never mix groups in a row.
 - **Strength** (0–100, default 100) — blends the fully-graded pixel back
   toward the untouched original. Applies uniformly, including to monochrome
-  profiles (so a partial-strength Hard Coal intentionally lets some
+  profiles (so a partial-strength Red B&W intentionally lets some
   original color show through — a "faded" effect, not a bug).
+- **Saturation** (-100 to 100, default 0) — how strong the photo's colors are going
+  into the look. It acts before the look, so turning it down keeps the look's own
+  tints and contrast; at -100 a colour look becomes a toned black and white. Off for
+  black and white looks, whose lens filters depend on the colors.
 - **Levels** — one tone bar with three arrows (`levels.js`). Darks sets what
   becomes black, Highs what becomes white, and Mids which tone lands on middle
   grey (left brightens, right darkens). Mids is stored as a fraction of the gap
@@ -211,7 +215,7 @@ first.
 
 **Reset** restores the *entire* edit state, not just the sliders: Profile
 back to `PROFILES[0]` (Provenance), Era back to `Now`, and
-Levels and Strength/Softness/Glow/Chromatic Aberration/Light Leaks to
+Levels and Strength/Saturation/Softness/Glow/Chromatic Aberration/Light Leaks to
 `DEFAULT_SLIDERS` in `app.js`. An earlier version only reset the sliders
 and left whatever
 Profile was active, so the image still looked edited after "reset" - if
@@ -304,11 +308,29 @@ to not reintroduce:
 unsupported format) surface as a message in `#uploadError` rather than
 failing silently.
 
+## Photo pane
+
+The photo is pinned (`.photo-pane`, `position: sticky`) and at most 42% of the
+screen high, so it stays visible at every control. Controls are one line each to
+suit: keep new ones to a single row.
+
+Gestures on the photo: drag or tap moves the before/after line, and holding for
+280ms opens the magnifier. It sits on the side of the screen away from the finger.
+
+**Magnifier** (`loupe.js`, `loupeWorker.js`): shows the preview enlarged at once,
+then a full-resolution tile over it. `renderRegion()` processes only that tile
+(about 335px square, 16-39ms on a Mac) plus the few surrounding pixels the
+effects read (`effectReach()`). Tiles match a full render exactly, apart from
+rounding, and small differences with Glow, whose layer comes from the preview.
+Any new effect must accept a position within the full photo, or tiles will be
+wrong. The worker holds the decoded photo and is ended 10 seconds after last use.
+Without worker canvases (iOS before 16.4) only the enlarged preview shows.
+
 ## Before/after compare
 
 Two canvases stacked (`beforeCanvas` = untouched decode, `afterCanvas` =
 pipeline output), the top one clipped via CSS `clip-path` driven by a
-`--split` custom property. Draggable directly on the image (pointer events)
+`--split` custom property. Draggable directly on the image (see above)
 and via a visually-hidden range input for keyboard accessibility — both stay
 in sync.
 
@@ -345,12 +367,13 @@ photo's aspect ratio (`fitCanvasToPixelBudget` in `app.js`):
   "original resolution" and "under 16MP" are the same file. Only very-high-
   resolution captures (48MP mode) get scaled down, proportionally,
   to fit - see the Playwright-verified numbers in `CLAUDE.md`.
-- **Where the photo goes** (`deliverPhoto.js`): phones should end up in Photos,
-  which a web page can't write to directly. On https the share sheet opens
+- **Where the photo goes** (`deliverPhoto.js`): on iPhone it should end up in
+  Photos, which a web page can't write to directly. On https the share sheet opens
   ("Save Image"). On plain http, such as the Mac's Wi-Fi address,
   `navigator.share` does not exist, so the photo is shown to touch and hold.
   If Safari refuses to share because the render outlasted the tap, the same
-  screen offers a fresh Save to Photos button. Computers download the file.
+  screen offers a fresh Save to Photos button. Android and
+  computers download the file; on Android that shows in the gallery app.
 - EXIF orientation is handled via `createImageBitmap(file, { imageOrientation:
   "from-image" })`, so portrait photos taken on an iPhone come in upright.
 

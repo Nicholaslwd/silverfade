@@ -25,18 +25,22 @@ Then open `http://localhost:8000/`.
 web/
   index.html          structure + all controls
   css/styles.css       mobile-first dark theme
+  manifest.webmanifest, icons/   name, colours and icons for the installed app
+  sw.js                offline support: stores every app file under one version
   js/
     presets.js         profile + era DATA only (curves, split-tone, saturation, dyeShiftStrength) — no logic
     colorMath.js        generic color math: LUT builders, fast hue-sat scale, seeded RNG
-    pixelPass.js        the one per-pixel pass: normalize → profile → strength → age-fade → levels
+    pixelPass.js        the one per-pixel pass: film base → profile → strength → age-fade → levels
     effects.js           spatial/canvas-level effects: chromatic aberration, softness (blur), glow, light leaks, age vignette+dust
     pipeline.js          orchestrates pixelPass + effects, used for both live preview and full-res export
     canvas.js            canvas helpers that work on the page and in workers
     exportPhoto.js       full-size render + JPEG encode for Save
     renderWorker.js      worker entry point: runs preview renders and exports
     renderer.js          page side: sends work to the workers, falls back to the page
+    loupe.js             press-and-hold magnifier (page side)
+    loupeWorker.js       renders full-resolution tiles for the magnifier
     levels.js            the three-arrow Levels control
-    deliverPhoto.js      share sheet / touch-and-hold on phones, download on computers
+    deliverPhoto.js      share sheet / touch-and-hold on iPhone, download elsewhere
     app.js               DOM wiring only: upload, profile buttons, sliders, compare drag, save
 ```
 
@@ -51,13 +55,11 @@ only touch `presets.js` (data) or `effects.js`/`pixelPass.js` (math) — not
   histogram matching, no scene-adaptive logic. See spec for why.
 - **Keep company names out** — no camera, film or paper brands, or their product and
   profile names, in code, notes or UI. Describe what a look does instead.
-- **Input is assumed to be an iPhone photo**, which already has the phone's own
-  contrast/saturation/tone-mapping baked in. A small fixed "de-punch"
-  normalize step runs before every profile to pull the image back toward
-  neutral first, so contrast and saturation don't double up. The profiles are
-  tuned with this step in place.
+- **Every look starts from the film base** (`FILM_BASE`, `DYE_LIMIT`), which moves a
+  phone photo toward a real color print. Judge and tune looks on phone photos, not
+  on scans of prints. See `notes/spec.md` "The film base".
 - **Strength blends the whole profile result** (color pass) back toward the
-  original per pixel, including for monochrome profiles — so "Hard Coal" at partial strength intentionally lets some original color
+  original per pixel, including for monochrome profiles — so "Red B&W" at partial strength intentionally lets some original color
   bleed back through. That's expected, not a bug.
 - **Resolution budget is in total pixel count, not longest-edge**
   (`fitCanvasToPixelBudget` in `app.js`) — bounds actual processing cost
@@ -109,6 +111,13 @@ only touch `presets.js` (data) or `effects.js`/`pixelPass.js` (math) — not
   its memory. Code reached from `pipeline.js` or `exportPhoto.js` must not
   touch `document`; use `createCanvas()`. Browsers without worker canvases
   (iOS before 16.4) render on the page, so test that path too.
+- **The photo stays pinned and controls stay one line each** — see `notes/spec.md`
+  "Photo pane", which also covers the magnifier and what new effects must support.
+- **Installed app and offline** — add every new file in `web/` to `FILES` in
+  `sw.js`, or it will be missing offline. Release only with `scripts/publish.sh`,
+  which checks that list and sets the version; without a new version, people who
+  already have the app keep the old files. The publishing repository is separate
+  from this one.
 - **A 3D color LUT was researched and not implemented** — see
   `notes/spec.md` "Resolution handling".
 - **File input must stay in the layout** (`.visually-hidden` CSS, not the
@@ -121,7 +130,7 @@ only touch `presets.js` (data) or `effects.js`/`pixelPass.js` (math) — not
   exactly two things from that era: `dyeShiftStrength` and a fixed
   fade-intensity (`age`, read by `pixelPass.js` the same as the old Age
   slider value). It deliberately does **not** touch
-  Strength/Softness/Glow/Chromatic Aberration/Light Leaks - those are
+  Strength/Saturation/Softness/Glow/Chromatic Aberration/Light Leaks - those are
   independent sliders. An earlier version had Era as 4 buttons that bundled
   *all six* sliders per decade (and also carried a `grainStyle` field, since
   removed along with Grain); that fought with wanting to dial in your own
@@ -172,7 +181,7 @@ examples.
 There's no test suite (small enough app that it isn't warranted). To verify
 UI changes, serve `web/` and drive it with a headless browser (Playwright
 works; install once via `npx playwright install webkit chromium`, and always
-test in WebKit because the target is iPhone Safari) — upload a test
+test both: WebKit for iPhone, Chromium for Android) — upload a test
 image, click through profiles, exercise sliders, check `console --errors`/
 `page.on('pageerror')` for nothing thrown, and actually look at a screenshot.
 Don't declare a visual change done without seeing it rendered.

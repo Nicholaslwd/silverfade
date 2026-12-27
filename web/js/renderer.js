@@ -22,8 +22,14 @@ function startWorker() {
   return new Worker(new URL("./renderWorker.js", import.meta.url), { type: "module" });
 }
 
+// Null where workers can't draw; the magnifier then shows the preview enlarged.
+export function startLoupeWorker() {
+  if (!workersAvailable) return null;
+  return new Worker(new URL("./loupeWorker.js", import.meta.url), { type: "module" });
+}
+
 // Each worker handles one request at a time.
-function request(worker, message, transfer = []) {
+export function request(worker, message, transfer = []) {
   return new Promise((resolve, reject) => {
     worker.onmessage = ({ data }) => (data.error ? reject(new Error(data.error)) : resolve(data.result));
     worker.onerror = (event) => reject(new Error(event.message || "Worker failed"));

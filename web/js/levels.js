@@ -12,9 +12,6 @@ export function createLevelsControl(root, onRelease) {
   const handles = Object.fromEntries(
     ["dark", "mid", "high"].map((name) => [name, root.querySelector(`[data-level="${name}"]`)])
   );
-  const readouts = Object.fromEntries(
-    ["dark", "mid", "high"].map((name) => [name, root.querySelector(`[data-readout="${name}"]`)])
-  );
   let levels = { ...DEFAULT_LEVELS };
 
   const position = (name) =>
@@ -25,7 +22,6 @@ export function createLevelsControl(root, onRelease) {
       const value = Math.round(position(name));
       handle.style.left = `${position(name)}%`;
       handle.setAttribute("aria-valuenow", String(value));
-      readouts[name].textContent = String(value);
     }
   }
 

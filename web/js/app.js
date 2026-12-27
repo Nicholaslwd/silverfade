@@ -1,13 +1,14 @@
 import { PROFILES, getProfile, ERAS, DEFAULT_ERA_INDEX, getEra } from "./presets.js";
-import { decodePhoto, fitCanvasToPixelBudget } from "./canvas.js";
+import { decodePhoto, EXPORT_MAX_PIXELS, fitCanvasToPixelBudget, fitSize } from "./canvas.js";
 import { deliverPhoto } from "./deliverPhoto.js";
 import { createLevelsControl } from "./levels.js";
+import { createLoupe } from "./loupe.js";
 import { renderExport, renderPreview } from "./renderer.js";
 
 // Editing uses a small copy so each change shows quickly. Save renders again
 // from the original file at full size (see exportPhoto.js).
 const PREVIEW_MAX_PIXELS = 300_000; // ~0.3MP
-const SLIDER_IDS = ["strength", "softness", "glow", "chromaticAberration", "lightLeaks"];
+const SLIDER_IDS = ["strength", "saturation", "softness", "glow", "chromaticAberration", "lightLeaks"];
 
 const uploadSection = document.getElementById("uploadSection");
 const editorSection = document.getElementById("editorSection");
@@ -15,6 +16,8 @@ const dropzone = document.getElementById("dropzone");
 const fileInput = document.getElementById("fileInput");
 const uploadError = document.getElementById("uploadError");
 
+const photoPane = document.getElementById("photoPane");
+const holdHint = document.getElementById("holdHint");
 const compareStage = document.getElementById("compareStage");
 const beforeCanvas = document.getElementById("beforeCanvas");
 const afterCanvas = document.getElementById("afterCanvas");
@@ -27,19 +30,20 @@ const saveNote = document.getElementById("saveNote");
 
 const brandTabs = document.getElementById("brandTabs");
 const profileRows = document.getElementById("profileRows");
+const currentTagline = document.getElementById("currentTagline");
 const currentLook = document.getElementById("currentLook");
 
 const eraSlider = document.getElementById("era");
-const eraVal = document.getElementById("eraVal");
 const eraTicks = document.getElementById("eraTicks");
 
 const levelsControl = createLevelsControl(document.getElementById("levels"), updatePreview);
 
-const DEFAULT_SLIDERS = { strength: 100, softness: 0, glow: 0, chromaticAberration: 0, lightLeaks: 0 };
+const DEFAULT_SLIDERS = { strength: 100, saturation: 0, softness: 0, glow: 0, chromaticAberration: 0, lightLeaks: 0 };
 
 const state = {
   file: null,
   sourcePreview: null,
+  fullSize: null,
   profileId: PROFILES[0].id,
   eraId: ERAS[DEFAULT_ERA_INDEX].id,
   dyeShiftStrength: ERAS[DEFAULT_ERA_INDEX].dyeShiftStrength
@@ -76,6 +80,7 @@ function currentSettings() {
     dyeShiftStrength: state.dyeShiftStrength,
     age: getEra(state.eraId).age,
     strength: Number(document.getElementById("strength").value),
+    saturation: Number(document.getElementById("saturation").value),
     levels: levelsControl.get(),
     softness: Number(document.getElementById("softness").value),
     glow: Number(document.getElementById("glow").value),
@@ -85,30 +90,33 @@ function currentSettings() {
 }
 
 async function loadFile(file) {
-  if (!file || !file.type.startsWith("image/")) return;
+  if (!file) return;
   uploadError.textContent = "";
 
   let bitmap;
   try {
     bitmap = await decodePhoto(file);
   } catch (err) {
-    uploadError.textContent = "Couldn't open that photo - try a different one.";
+    uploadError.textContent = "Couldn't open that photo. If it's a HEIC file, save it as a JPEG and try again.";
     return;
   }
 
   state.file = file;
   state.sourcePreview = fitCanvasToPixelBudget(bitmap, PREVIEW_MAX_PIXELS);
+  state.fullSize = fitSize(bitmap, EXPORT_MAX_PIXELS);
   bitmap.close();
 
   const { width, height } = state.sourcePreview;
   beforeCanvas.width = width;
   beforeCanvas.height = height;
   beforeCanvas.getContext("2d").drawImage(state.sourcePreview, 0, 0);
-  compareStage.style.aspectRatio = `${width} / ${height}`;
+  photoPane.style.setProperty("--aspect", String(width / height));
   setSplit(0.5);
 
   uploadSection.hidden = true;
   editorSection.hidden = false;
+  document.body.classList.add("editing");
+  scrollTo(0, 0);
   saveNote.textContent = "";
   updatePreview();
 }
@@ -133,7 +141,8 @@ function buildProfilePickers() {
       btn.type = "button";
       btn.className = "profile-btn";
       btn.dataset.id = profile.id;
-      btn.innerHTML = `<span class="profile-name">${profile.name}</span><span class="profile-tagline">${profile.tagline}</span>`;
+      btn.textContent = profile.name;
+      btn.title = profile.tagline;
       btn.addEventListener("click", () => selectProfile(profile.id));
       row.appendChild(btn);
     }
@@ -155,7 +164,9 @@ function selectProfile(id) {
   const profile = getProfile(id);
   state.profileId = profile.id;
   currentLook.textContent = profile.name;
+  currentTagline.textContent = profile.tagline;
   showBrand(profile.brand);
+  document.getElementById("saturation").disabled = !!profile.monochrome;
   document.querySelectorAll(".profile-btn").forEach((btn) => {
     const active = btn.dataset.id === id;
     btn.classList.toggle("active", active);
@@ -178,7 +189,7 @@ function applyEraByIndex(index) {
   if (!era) return;
   state.eraId = era.id;
   state.dyeShiftStrength = era.dyeShiftStrength;
-  eraVal.textContent = era.name;
+  eraSlider.setAttribute("aria-valuetext", era.name);
   eraTicks.querySelectorAll("span").forEach((tick, i) => {
     tick.classList.toggle("active", i === index);
   });
@@ -211,16 +222,55 @@ function updateSplitFromPointer(e) {
   setSplit((e.clientX - rect.left) / rect.width);
 }
 
-function wireCompareDrag() {
-  compareStage.addEventListener("pointerdown", (e) => {
-    compareStage.setPointerCapture(e.pointerId);
-    updateSplitFromPointer(e);
-    compareStage.addEventListener("pointermove", updateSplitFromPointer);
-    compareStage.addEventListener(
-      "pointerup",
-      () => compareStage.removeEventListener("pointermove", updateSplitFromPointer),
-      { once: true }
-    );
+const HOLD_MS = 280;
+const HOLD_SLOP_PX = 8;
+
+const loupe = createLoupe({
+  canvas: document.getElementById("loupe"),
+  stage: compareStage,
+  before: beforeCanvas,
+  after: afterCanvas,
+  getPhoto: () => ({
+    file: state.file,
+    preview: state.sourcePreview,
+    fullSize: state.fullSize,
+    split: Number(compareRange.value) / 100,
+    settings: currentSettings()
+  })
+});
+
+// On the photo: drag or tap moves the before/after line, hold opens the loupe.
+function wirePhotoGestures() {
+  compareStage.addEventListener("contextmenu", (e) => e.preventDefault());
+  compareStage.addEventListener("pointerdown", (down) => {
+    if (!down.isPrimary || down.button !== 0) return;
+    compareStage.setPointerCapture(down.pointerId);
+    let mode = "waiting";
+    const timer = setTimeout(() => {
+      mode = "loupe";
+      holdHint.hidden = true;
+      loupe.show(down.clientX, down.clientY);
+    }, HOLD_MS);
+
+    const onMove = (e) => {
+      if (mode === "waiting" && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > HOLD_SLOP_PX) {
+        clearTimeout(timer);
+        mode = "split";
+      }
+      if (mode === "split") updateSplitFromPointer(e);
+      if (mode === "loupe") loupe.move(e.clientX, e.clientY);
+    };
+    const onEnd = (e) => {
+      clearTimeout(timer);
+      if (mode === "loupe") loupe.hide();
+      else if (mode === "waiting" && e.type === "pointerup") updateSplitFromPointer(e);
+      compareStage.removeEventListener("pointermove", onMove);
+      compareStage.removeEventListener("pointerup", onEnd);
+      compareStage.removeEventListener("pointercancel", onEnd);
+    };
+    compareStage.addEventListener("pointermove", onMove);
+    compareStage.addEventListener("pointerup", onEnd);
+    compareStage.addEventListener("pointercancel", onEnd);
   });
   compareRange.addEventListener("input", () => setSplit(Number(compareRange.value) / 100));
 }
@@ -300,6 +350,8 @@ function wireActions() {
   newPhotoBtn.addEventListener("click", () => {
     state.file = null;
     state.sourcePreview = null;
+    loupe.release();
+    document.body.classList.remove("editing");
     fileInput.value = "";
     uploadError.textContent = "";
     editorSection.hidden = true;
@@ -315,5 +367,11 @@ syncSliderOutputs();
 wireSliders();
 wireEraSlider();
 wireUpload();
-wireCompareDrag();
+wirePhotoGestures();
 wireActions();
+
+// Offline support. Off on localhost, so development always loads fresh files.
+// Browsers only offer it on https, so it is also absent on the Wi-Fi address.
+if ("serviceWorker" in navigator && location.hostname !== "localhost") {
+  navigator.serviceWorker.register("sw.js").catch((err) => console.warn("Offline support unavailable.", err));
+}

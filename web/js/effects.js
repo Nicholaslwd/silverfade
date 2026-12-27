@@ -26,18 +26,19 @@ function sampleChannel(data, width, height, x, y, channel) {
   return top + (bottom - top) * fy;
 }
 
-export function applyChromaticAberration(ctx, width, height, amount) {
+// `frame` says where this canvas sits in the full photo, when it is only a part.
+export function applyChromaticAberration(ctx, width, height, amount, frame = { x: 0, y: 0, width, height }) {
   if (amount <= 0) return;
   const src = ctx.getImageData(0, 0, width, height);
   const dst = ctx.createImageData(width, height);
   const sData = src.data;
   const dData = dst.data;
-  const cx = width / 2;
-  const cy = height / 2;
+  const cx = frame.width / 2 - frame.x;
+  const cy = frame.height / 2 - frame.y;
   // Shift grows linearly from 0 at the center to its maximum at the corners,
   // so one constant covers every pixel without a per-pixel sqrt. Shifts are
   // often under a pixel in the preview, hence the interpolated sampling.
-  const k = (6 * effectScale(width, height) * (amount / 100)) / (Math.hypot(cx, cy) || 1);
+  const k = (6 * effectScale(frame.width, frame.height) * (amount / 100)) / (Math.hypot(frame.width, frame.height) / 2);
 
   for (let y = 0; y < height; y++) {
     const sy = (y - cy) * k;
@@ -53,20 +54,26 @@ export function applyChromaticAberration(ctx, width, height, amount) {
   ctx.putImageData(dst, 0, 0);
 }
 
-export function applyGlow(ctx, width, height, amount) {
-  if (amount <= 0) return;
-  const strength = amount / 100;
+// The blurred, brightened copy that Glow lays over the photo. It has the same
+// size whatever the photo's resolution, so the preview can supply it.
+export function makeGlowLayer(source, width, height) {
   const shrink = 16 * effectScale(width, height);
   const smallW = Math.max(1, Math.round(width / shrink));
   const smallH = Math.max(1, Math.round(height / shrink));
   const small = createCanvas(smallW, smallH);
   const sctx = small.getContext("2d");
-  sctx.drawImage(ctx.canvas, 0, 0, smallW, smallH);
+  sctx.drawImage(source, 0, 0, smallW, smallH);
   // 1.3x brightness by adding 30% of itself; Safari ignores ctx.filter.
   sctx.globalCompositeOperation = "lighter";
   sctx.globalAlpha = 0.3;
-  sctx.drawImage(ctx.canvas, 0, 0, smallW, smallH);
+  sctx.drawImage(source, 0, 0, smallW, smallH);
+  return small;
+}
 
+export function applyGlow(ctx, width, height, amount, layer = null) {
+  if (amount <= 0) return;
+  const strength = amount / 100;
+  const small = layer || makeGlowLayer(ctx.canvas, width, height);
   ctx.save();
   ctx.globalCompositeOperation = "screen";
   ctx.globalAlpha = Math.min(0.85, strength * 0.8);
@@ -134,9 +141,19 @@ function boxRadiusForVariance(variance) {
 
 // Done by hand because Safari has no CanvasRenderingContext2D.filter: setting
 // ctx.filter there is silently ignored. Three box passes approximate a Gaussian.
-export function applySoftness(ctx, width, height, amount) {
+function softnessSigma(frame, amount) {
+  return (amount / 100) * SOFTNESS_MAX_SIGMA * Math.min(frame.width, frame.height);
+}
+
+// How many pixels around a region affect it, so a part can match the whole.
+export function effectReach(frame, { chromaticAberration, softness }) {
+  const shift = 6 * effectScale(frame.width, frame.height) * (chromaticAberration / 100);
+  return Math.ceil(shift + 4 * softnessSigma(frame, softness)) + 2;
+}
+
+export function applySoftness(ctx, width, height, amount, frame = { width, height }) {
   if (amount <= 0) return;
-  const sigma = (amount / 100) * SOFTNESS_MAX_SIGMA * Math.min(width, height);
+  const sigma = softnessSigma(frame, amount);
   const radius = boxRadiusForVariance((sigma * sigma) / 3);
 
   const image = ctx.getImageData(0, 0, width, height);
