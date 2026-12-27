@@ -327,11 +327,15 @@ cannot appear in the share menu, so "Paste a copied photo" reads the clipboard.
 
 ## Usage counts
 
-`usage.js` sends "Opened" and "Saved" to a Google Sheet through the script in
-`counter/Code.gs`: look, phone type, installed or not, and a random device code.
-Never add photos, file names, locations or anything typed by the user. The footer
-explains it and has an off switch, which also deletes the device code. The address is
-public, so the script only accepts exact formats. Counts are estimates: offline use is
+`usage.js` sends these to a Google Sheet through the script in `counter/Code.gs`:
+opens, looks tried (kept for 3 seconds, once per photo), saves with their slider
+settings, files that would not open (file type only) and failed saves. Each carries
+the phone type, installed or not, country and a random device code. Country comes from
+the time zone setting, not from location. Never add photos, file names, photo metadata,
+precise location or anything typed by the user. The footer lists what is counted, so
+keep it accurate, and its off switch also deletes the device code. The address is
+public, so the script only accepts exact formats. The app and script can be updated in
+either order: each ignores what it does not know. Counts are estimates: offline use is
 missed, and one person can appear as two devices.
 
 ## Before/after compare
