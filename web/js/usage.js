@@ -4,7 +4,8 @@
 
 import { isAndroid, isIOS } from "./platform.js";
 
-const COUNTER_URL = "";
+const COUNTER_URL =
+  "https://script.google.com/macros/s/AKfycbxKtwnG93IoZFNz3orMSYIFEVI17PdZcv0ML8fxKjG7WvypBDGPwUzTMijX_sK2ILUFGg/exec";
 const OFF_KEY = "usage-off";
 const DEVICE_KEY = "usage-device";
 const NEW_VISIT_MS = 30 * 60_000;
