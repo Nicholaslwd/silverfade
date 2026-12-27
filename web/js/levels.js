@@ -7,7 +7,8 @@ export const DEFAULT_LEVELS = { dark: 0, mid: 0.5, high: 100 };
 const MIN_GAP = 20;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-export function createLevelsControl(root, onRelease) {
+// Calls onChange(true) while an arrow moves and onChange(false) when it is let go.
+export function createLevelsControl(root, onChange) {
   const bar = root.querySelector(".levels-bar");
   const handles = Object.fromEntries(
     ["dark", "mid", "high"].map((name) => [name, root.querySelector(`[data-level="${name}"]`)])
@@ -47,7 +48,10 @@ export function createLevelsControl(root, onRelease) {
     area.setPointerCapture(down.pointerId);
     handles[name].classList.add("active");
 
-    const onMove = (e) => move(name, from + ((e.clientX - down.clientX) / width) * 100);
+    const onMove = (e) => {
+      move(name, from + ((e.clientX - down.clientX) / width) * 100);
+      onChange(true);
+    };
     const stop = (e) => {
       area.removeEventListener("pointermove", onMove);
       area.removeEventListener("pointerup", stop);
@@ -56,9 +60,8 @@ export function createLevelsControl(root, onRelease) {
       if (e.type === "pointercancel") {
         levels = before;
         show();
-      } else if (position(name) !== from) {
-        onRelease();
       }
+      onChange(false);
     };
     area.addEventListener("pointermove", onMove);
     area.addEventListener("pointerup", stop);
@@ -71,7 +74,7 @@ export function createLevelsControl(root, onRelease) {
       if (!step) return;
       e.preventDefault();
       move(name, position(name) + step);
-      onRelease();
+      onChange(false);
     });
   }
 

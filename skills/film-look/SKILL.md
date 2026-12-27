@@ -170,8 +170,8 @@ argument and be counted in `effectReach()`; canvas drawing is offset for you.
 
 **Performance**: any per-pixel loop you add runs once per render at the
 ~0.3MP preview size (`app.js`'s `updatePreview`, triggered on
-slider `change`/release - not continuously while dragging, see
-`notes/spec.md` "Controls") and again at up to ~16MP on Save. Avoid
+slider release; while dragging, `colorTable.js` stands in for the color pass,
+so effects outside it run on every live update) and again at up to ~16MP on Save. Avoid
 `Math.hypot`/`sqrt` or divisions inside the innermost loop if a cheaper
 equivalent exists (see how `applyChromaticAberration` reduced a per-pixel
 `sqrt` to one constant computed outside the loop) — per-pixel
@@ -188,8 +188,7 @@ ones are `getImageData`/`putImageData` forcing a GPU→CPU readback sync on a
 GPU-backed canvas (independent of resolution), and *any* main-thread work
 at all competing with an active drag gesture reading as lag regardless of
 how fast that work is (see `notes/spec.md`, "Why editing felt slow...").
-That second one is why sliders don't render on `input` anymore at all -
-don't add a new control that renders continuously while being dragged.
+That second one is why live updates run only in the worker.
 
 ## Verifying a change
 

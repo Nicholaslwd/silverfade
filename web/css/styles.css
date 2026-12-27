@@ -182,6 +182,8 @@ main {
   white-space: nowrap;
 }
 
+.paste-btn { width: 100%; margin-top: 0.75rem; }
+
 .upload-error {
   min-height: 1.2em;
   margin: 0.75rem 0 0;
@@ -400,6 +402,16 @@ input[type="range"]::-moz-range-thumb {
 }
 .photo-dialog .actions { margin-top: 1rem; }
 .btn[hidden] { display: none; }
+
+.link-btn {
+  padding: 0.6rem 0.25rem;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
 
 .app-footer {
   text-align: center;
