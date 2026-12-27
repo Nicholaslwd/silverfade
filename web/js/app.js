@@ -123,10 +123,12 @@ async function loadFile(file) {
     bitmap = await decodePhoto(file);
   } catch (err) {
     uploadError.textContent = "Couldn't open that photo. If it's a HEIC file, save it as a JPEG and try again.";
+    countUsage("Could not open", { problem: file.type || "unknown type" });
     return;
   }
 
   state.file = file;
+  triedLooks.clear();
   state.sourcePreview = fitCanvasToPixelBudget(bitmap, PREVIEW_MAX_PIXELS);
   state.fullSize = fitSize(bitmap, EXPORT_MAX_PIXELS);
   bitmap.close();
@@ -168,12 +170,42 @@ function buildProfilePickers() {
       btn.dataset.id = profile.id;
       btn.textContent = profile.name;
       btn.title = profile.tagline;
-      btn.addEventListener("click", () => selectProfile(profile.id));
+      btn.addEventListener("click", () => {
+        selectProfile(profile.id);
+        countTriedLook(profile);
+      });
       row.appendChild(btn);
     }
     profileRows.appendChild(row);
   }
   selectProfile(PROFILES[0].id);
+}
+
+// A look counts as tried once per photo, after it has been kept for 3 seconds.
+const triedLooks = new Set();
+let triedTimer = null;
+function countTriedLook(profile) {
+  clearTimeout(triedTimer);
+  triedTimer = setTimeout(() => {
+    if (!state.file || state.profileId !== profile.id || triedLooks.has(profile.id)) return;
+    triedLooks.add(profile.id);
+    countUsage("Tried", { look: profile.name });
+  }, 3000);
+}
+
+function settingsForCount(settings) {
+  return {
+    strength: settings.strength,
+    saturation: settings.saturation,
+    softness: settings.softness,
+    glow: settings.glow,
+    aberration: settings.chromaticAberration,
+    leaks: settings.lightLeaks,
+    darks: Math.round(settings.levels.dark),
+    mids: Math.round(settings.levels.mid * 100),
+    highs: Math.round(settings.levels.high),
+    era: getEra(state.eraId).name.replace("'", "")
+  };
 }
 
 function showBrand(brand) {
@@ -356,16 +388,18 @@ function wireActions() {
     saveBtn.disabled = true;
     saveNote.textContent = "Saving full-size photo…";
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-    const look = getProfile(state.profileId).name;
+    const settings = currentSettings();
+    const counted = { look: settings.profile.name, settings: settingsForCount(settings) };
     const filename = `silverfade-${state.profileId}-${stamp}.jpg`;
     try {
-      const blob = await renderExport(state.file, currentSettings());
+      const blob = await renderExport(state.file, settings);
       const message = await deliverPhoto(blob, filename);
       saveNote.textContent = message;
-      if (message !== NOT_SAVED) countUsage("Saved", look);
+      if (message !== NOT_SAVED) countUsage("Saved", counted);
     } catch (err) {
       console.error(err);
       saveNote.textContent = "Could not save photo - please try again.";
+      countUsage("Save failed", { ...counted, problem: err.name || "Error" });
     } finally {
       saveBtn.disabled = false;
     }
