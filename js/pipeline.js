@@ -20,6 +20,8 @@ import {
   applyChromaticAberration,
   applySoftness,
   applyGlow,
+  effectReach,
+  makeGlowLayer,
   applyLightLeaks,
   applyAgeOverlay
 } from "./effects.js";
@@ -39,34 +41,66 @@ function getPixelContext(width, height) {
   return pixelCtx;
 }
 
-export function render(sourceCanvas, destCanvas, settings) {
-  const width = sourceCanvas.width;
-  const height = sourceCanvas.height;
+// Everything that reads neighbouring pixels, for a photo or a part of one.
+function renderPixels(source, width, height, settings, frame) {
+  const ctx = getPixelContext(width, height);
+  ctx.drawImage(source, -frame.x, -frame.y);
 
-  const pctx = getPixelContext(width, height);
-  pctx.drawImage(sourceCanvas, 0, 0);
-
-  const imageData = pctx.getImageData(0, 0, width, height);
+  const imageData = ctx.getImageData(0, 0, width, height);
   applyColorPass(imageData, {
     profile: settings.profile,
     strength: settings.strength,
     ageAmount: settings.age,
     dyeShiftStrength: settings.dyeShiftStrength,
-    levels: settings.levels
+    levels: settings.levels,
+    saturation: settings.saturation
   });
-  pctx.putImageData(imageData, 0, 0);
+  ctx.putImageData(imageData, 0, 0);
 
-  applyChromaticAberration(pctx, width, height, settings.chromaticAberration);
-  applySoftness(pctx, width, height, settings.softness);
+  applyChromaticAberration(ctx, width, height, settings.chromaticAberration, frame);
+  applySoftness(ctx, width, height, settings.softness, frame);
+  return pixelCanvas;
+}
 
-  destCanvas.width = width;
-  destCanvas.height = height;
-  const ctx = destCanvas.getContext("2d");
-  ctx.drawImage(pixelCanvas, 0, 0);
-
-  applyGlow(ctx, width, height, settings.glow);
+function applyOverlays(ctx, width, height, settings, glowLayer) {
+  applyGlow(ctx, width, height, settings.glow, glowLayer);
   applyLightLeaks(ctx, width, height, settings.lightLeaks);
   applyAgeOverlay(ctx, width, height, settings.age);
+}
 
-  return destCanvas;
+export function render(source, dest, settings) {
+  const { width, height } = source;
+  const pixels = renderPixels(source, width, height, settings, { x: 0, y: 0, width, height });
+  dest.width = width;
+  dest.height = height;
+  const ctx = dest.getContext("2d");
+  ctx.drawImage(pixels, 0, 0);
+  applyOverlays(ctx, width, height, settings);
+  return dest;
+}
+
+// Renders just `region` of the photo, matching what a full render shows there.
+// Glow depends on the whole photo, so its layer comes from the small preview.
+export function renderRegion(source, dest, settings, region, glowLayer) {
+  const { width, height } = source;
+  const reach = effectReach(source, settings);
+  const x = Math.max(0, region.x - reach);
+  const y = Math.max(0, region.y - reach);
+  const right = Math.min(width, region.x + region.width + reach);
+  const bottom = Math.min(height, region.y + region.height + reach);
+  const pixels = renderPixels(source, right - x, bottom - y, settings, { x, y, width, height });
+
+  dest.width = region.width;
+  dest.height = region.height;
+  const ctx = dest.getContext("2d");
+  ctx.drawImage(pixels, x - region.x, y - region.y);
+  ctx.translate(-region.x, -region.y);
+  applyOverlays(ctx, width, height, settings, glowLayer);
+  return dest;
+}
+
+export function glowLayerFor(preview, settings) {
+  const { width, height } = preview;
+  const pixels = renderPixels(preview, width, height, settings, { x: 0, y: 0, width, height });
+  return makeGlowLayer(pixels, width, height);
 }
