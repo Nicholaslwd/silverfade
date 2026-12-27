@@ -30,6 +30,7 @@ web/
   js/
     presets.js         profile + era DATA only (curves, split-tone, saturation, dyeShiftStrength) — no logic
     colorMath.js        generic color math: LUT builders, fast hue-sat scale, seeded RNG
+    colorTable.js        fast version of the pixel pass for live slider updates
     pixelPass.js        the one per-pixel pass: film base → profile → strength → age-fade → levels
     effects.js           spatial/canvas-level effects: chromatic aberration, softness (blur), glow, light leaks, age vignette+dust
     pipeline.js          orchestrates pixelPass + effects, used for both live preview and full-res export
@@ -41,6 +42,9 @@ web/
     loupeWorker.js       renders full-resolution tiles for the magnifier
     levels.js            the three-arrow Levels control
     deliverPhoto.js      share sheet / touch-and-hold on iPhone, download elsewhere
+    incomingPhoto.js     photos shared from Android or pasted
+    platform.js          iPhone / Android detection
+    usage.js             anonymous usage counts, with an off switch
     app.js               DOM wiring only: upload, profile buttons, sliders, compare drag, save
 ```
 
@@ -70,15 +74,12 @@ only touch `presets.js` (data) or `effects.js`/`pixelPass.js` (math) — not
   just at different sizes. There's no separate smaller "draft" tier for
   mid-drag anymore — see the slider-behavior bullet below for why it
   stopped being needed.
-- **Sliders only re-render on release, not while dragging** — `input`
-  events (fire continuously while dragging) only update the live number
-  label; `change` (fires once, on release) is what actually calls
-  `updatePreview()`. This was added *after* the `willReadFrequently` fix
-  below and the resolution work, because even a fast render still read as
-  lag when it competed with an active drag gesture for the main thread —
-  the fix had to be behavioral (don't render mid-drag at all), not just
-  computational (make the render faster). Don't re-add a render call to a
-  slider's `input` handler.
+- **Sliders update live, then exactly on release** — `input` calls
+  `updatePreview(true)`: a fast color table (`colorTable.js`), smaller when it has to
+  be. `change` calls `updatePreview()`, the exact render. Saves and the magnifier are
+  always exact. Live updates only run in the worker, never on the page's thread,
+  because work there makes the slider stick. Add `?speed` to the address to see
+  update times on a phone.
 - **Effect sizes must scale with the image** — sizes in `effects.js` are
   tuned at 2MP and multiplied by `effectScale()`. A fixed pixel size would
   look about 6x bigger in the 0.3MP preview than in a 12MP save.
@@ -118,8 +119,6 @@ only touch `presets.js` (data) or `effects.js`/`pixelPass.js` (math) — not
   which checks that list and sets the version; without a new version, people who
   already have the app keep the old files. The publishing repository is separate
   from this one.
-- **A 3D color LUT was researched and not implemented** — see
-  `notes/spec.md` "Resolution handling".
 - **File input must stay in the layout** (`.visually-hidden` CSS, not the
   `hidden` attribute) and must not have a `capture` attribute — both are
   real WebKit/iOS gotchas that broke picking an existing photo from the

@@ -4,8 +4,8 @@
 
 A mobile-friendly web app for applying film-style looks to a photo,
 entirely client-side. Upload a photo → pick a look → adjust strength and five
-effect sliders → compare before/after → save. No server, no network calls,
-no analytics — the photo never leaves the device.
+effect sliders → compare before/after → save. The photo
+never leaves the device. The only thing sent is an anonymous usage count.
 
 ## Stack
 
@@ -171,10 +171,8 @@ effect.
   to distance from center. Implemented as a single constant scale factor on
   each pixel's offset-from-center vector rather than a per-pixel
   `sqrt`/divide (the two are mathematically equivalent — see the comment in
-  `effects.js`) - cheap constant-factor wins like this still matter even
-  though renders are no longer triggered continuously while dragging (see
-  below), since the same code also runs on every full-resolution settle and
-  on Save.
+  `effects.js`) - this runs on every live update as well as on Save, so it has
+  to stay cheap.
 - **Light Leaks** (0–100, default 0) — two fixed warm radial gradients
   (opposite corners), screen-blended.
 - **Era** — a discrete 5-stop slider (`'70s` / `'80s` / `'90s` / `00s` / `Now`), not
@@ -199,19 +197,13 @@ effect.
   decade, which fought with wanting to dial in your own look while still
   picking "how faded."
 
-All sliders (including Era) are deliberately asymmetric about when they
-update what: the `input` event (fires continuously while dragging) only
-updates the live number/label readout - cheap text, never competing with
-the render pipeline for the main thread, so the thumb always tracks the
-touch exactly. The actual image only re-renders once, on `change` (fires
-once, when the drag/tap ends), with later changes
-merged into one follow-up render. This was a deliberate correction: rendering on
-every `input` event was the original design, and still felt sluggish on a
-real phone even after the willReadFrequently/resolution fixes below -
-because *any* main-thread work competing with an active drag gesture reads
-as lag, independent of how fast that work actually is. Don't reintroduce a
-render on `input` - see "Resolution handling" below for what else was tried
-first.
+All sliders (including Era and Levels) update the photo live while they move, and
+once more on release. Live updates (`updatePreview(true)`) use `colorTable.js`, a
+25-point grid of the exact color pass, and drop to a 0.1MP copy when Softness is on or
+the device is slow. The release update is exact, so the final preview, saves and the
+magnifier never use the table. One update runs at a time and later changes are merged,
+so a slow phone skips updates rather than lagging. Browsers without worker canvases
+update on release only, because rendering on the page's thread makes sliders stick.
 
 **Reset** restores the *entire* edit state, not just the sliders: Profile
 back to `PROFILES[0]` (Provenance), Era back to `Now`, and
@@ -326,6 +318,22 @@ Any new effect must accept a position within the full photo, or tiles will be
 wrong. The worker holds the decoded photo and is ended 10 seconds after last use.
 Without worker canvases (iOS before 16.4) only the enlarged preview shows.
 
+## Photos from other apps
+
+`incomingPhoto.js`. **Android**: the installed app appears in the share menu
+(`share_target` in the manifest). The service worker keeps the photo on the phone,
+reopens the app, and the app deletes that copy as it loads it. **iPhone**: web apps
+cannot appear in the share menu, so "Paste a copied photo" reads the clipboard.
+
+## Usage counts
+
+`usage.js` sends "Opened" and "Saved" to a Google Sheet through the script in
+`counter/Code.gs`: look, phone type, installed or not, and a random device code.
+Never add photos, file names, locations or anything typed by the user. The footer
+explains it and has an off switch, which also deletes the device code. The address is
+public, so the script only accepts exact formats. Counts are estimates: offline use is
+missed, and one person can appear as two devices.
+
 ## Before/after compare
 
 Two canvases stacked (`beforeCanvas` = untouched decode, `afterCanvas` =
@@ -346,10 +354,7 @@ photo's aspect ratio (`fitCanvasToPixelBudget` in `app.js`):
   or discrete action (profile click, reset), via `app.js`'s
   `updatePreview()`: one render at a time, and changes made meanwhile are
   merged into one follow-up render.
-  There's no separate smaller "draft" tier for *during* a drag - see
-  "Controls" above for why that's no longer needed: sliders don't trigger a
-  render on `input` at all anymore, only on release, so every render
-  already happens at most once per gesture rather than continuously. It
+  It
   was ~2MP until the sliders were still freezing during each render on a
   phone; 0.3MP is about 6x faster (WebKit on a Mac, every effect on: 46ms
   vs 284ms). The cost is that the preview is visibly softer than the saved
@@ -408,22 +413,18 @@ mind since either regressing on its own would bring the lag back:
    actual re-render once, on `change` (release). The thumb's own movement
    is native browser behavior and was never actually the slow part.
 
-**Considered and explicitly not done** (don't attempt these without new
-evidence that 1-2 above aren't enough, profiled on a real device - not
-assumed from general advice): baking the profile's tone-curve/split-tone/
-saturation chain into a precomputed 3D color LUT (a standard technique in
-real color-grading tools) was researched and rejected for now - our
-per-pixel math is already cheap (a handful of multiply-adds, no trig/
-matrix ops), and a 3D LUT's scattered 8-corner memory reads are large
-enough (a 33³ grid is ~430KB) to risk being *less* cache-friendly than the
-current small 256-entry 1D LUTs, not more - a plausible wash or regression,
-not a confirmed win, for real complexity cost.
-
 **Third fix: Web Workers.** Renders on release still froze the sliders until
 they finished, and Save froze the page for about 2 seconds. Both now run in
 workers (`renderer.js`). Longest block in WebKit on a Mac: slider release
 89ms to 10ms, 12MP save 1907ms to 10ms. Total save time is about the same;
 the work moved, it did not shrink. Not yet measured on an iPhone.
+
+**Fourth fix: a color table for live updates.** Rendering only on release was a
+workaround for slow updates. With the table, an update takes 6-11ms with one
+slider in use (57-59 updates a second, WebKit and Chrome on an M1 Mac) and 16-23ms with
+everything on, against 36-68ms before. The average difference from the exact pass is
+under 1 of 255, and the largest seen, with strong Levels, was 13. Not yet measured on
+a phone; `?speed` shows it there.
 
 ## Explicitly out of scope (for now)
 

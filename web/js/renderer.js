@@ -22,6 +22,9 @@ function startWorker() {
   return new Worker(new URL("./renderWorker.js", import.meta.url), { type: "module" });
 }
 
+// Live updates need a background thread, or they would hold up the slider itself.
+export const canRenderLive = () => workersAvailable;
+
 // Null where workers can't draw; the magnifier then shows the preview enlarged.
 export function startLoupeWorker() {
   if (!workersAvailable) return null;
@@ -37,13 +40,27 @@ export function request(worker, message, transfer = []) {
   });
 }
 
-export async function renderPreview(source, settings) {
+const SLOW_MS = 30;
+let slowUpdates = 0;
+
+// `live` is for updates while a slider moves: faster, and at a smaller size when
+// Softness is on or this device has proved slow three times in a row.
+export async function renderPreview(source, settings, live = false) {
+  if (!live) return renderInBackground(source, { settings });
+  const small = settings.softness > 0 || slowUpdates >= 3;
+  const start = performance.now();
+  const image = await renderInBackground(source, { settings, live, small });
+  if (!small) slowUpdates = performance.now() - start > SLOW_MS ? slowUpdates + 1 : 0;
+  return image;
+}
+
+async function renderInBackground(source, message) {
   if (workersAvailable) {
     try {
       previewWorker ??= startWorker();
-      if (source === sentSource) return await request(previewWorker, { settings });
+      if (source === sentSource) return await request(previewWorker, message);
       const copy = await createImageBitmap(source);
-      const result = await request(previewWorker, { source: copy, settings }, [copy]);
+      const result = await request(previewWorker, { ...message, source: copy }, [copy]);
       sentSource = source;
       return result;
     } catch (err) {
@@ -52,7 +69,7 @@ export async function renderPreview(source, settings) {
       workersAvailable = false;
     }
   }
-  return render(source, createCanvas(source.width, source.height), settings);
+  return render(source, createCanvas(source.width, source.height), message.settings);
 }
 
 export async function renderExport(file, settings) {

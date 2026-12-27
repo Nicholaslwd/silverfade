@@ -28,9 +28,10 @@
         <path fill="currentColor" d="M12 3a1 1 0 0 1 1 1v9.59l2.3-2.3a1 1 0 1 1 1.4 1.42l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.42l2.3 2.3V4a1 1 0 0 1 1-1Z M5 18a1 1 0 0 1 1 1v1h12v-1a1 1 0 1 1 2 0v2a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1Z"/>
       </svg>
       <span class="dropzone-title">Choose or take a photo</span>
-      <span class="dropzone-sub">Nothing leaves your phone</span>
+      <span class="dropzone-sub">Your photos never leave your phone</span>
     </label>
     <input type="file" id="fileInput" accept="image/*" class="visually-hidden">
+    <button type="button" id="pasteBtn" class="btn paste-btn" hidden>Paste a copied photo</button>
     <p class="upload-error" id="uploadError" aria-live="polite"></p>
   </section>
 
@@ -116,6 +117,7 @@
 
 <footer class="app-footer">
   <p>All editing happens locally in your browser. Your photo is never uploaded.</p>
+  <p id="usageNote" hidden><span id="usageText"></span> <button type="button" id="usageSwitch" class="link-btn"></button></p>
 </footer>
 
 <dialog class="photo-dialog" id="photoDialog" aria-label="Your photo is ready">

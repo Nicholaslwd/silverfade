@@ -1,9 +1,11 @@
 import { PROFILES, getProfile, ERAS, DEFAULT_ERA_INDEX, getEra } from "./presets.js";
 import { decodePhoto, EXPORT_MAX_PIXELS, fitCanvasToPixelBudget, fitSize } from "./canvas.js";
-import { deliverPhoto } from "./deliverPhoto.js";
+import { deliverPhoto, NOT_SAVED } from "./deliverPhoto.js";
+import { canPaste, pastePhoto, takeSharedPhoto } from "./incomingPhoto.js";
 import { createLevelsControl } from "./levels.js";
 import { createLoupe } from "./loupe.js";
-import { renderExport, renderPreview } from "./renderer.js";
+import { canRenderLive, renderExport, renderPreview } from "./renderer.js";
+import { countUsage, startUsageCounts } from "./usage.js";
 
 // Editing uses a small copy so each change shows quickly. Save renders again
 // from the original file at full size (see exportPhoto.js).
@@ -14,6 +16,7 @@ const uploadSection = document.getElementById("uploadSection");
 const editorSection = document.getElementById("editorSection");
 const dropzone = document.getElementById("dropzone");
 const fileInput = document.getElementById("fileInput");
+const pasteBtn = document.getElementById("pasteBtn");
 const uploadError = document.getElementById("uploadError");
 
 const photoPane = document.getElementById("photoPane");
@@ -53,7 +56,13 @@ const state = {
 // follow-up render with the newest settings.
 let rendering = false;
 let renderAgain = false;
-async function updatePreview() {
+let nextIsLive = false;
+
+// `live` is for updates while a slider is still moving. Always follow them with a
+// normal update on release, which is exact and full preview size.
+async function updatePreview(live = false) {
+  if (live && !canRenderLive()) return;
+  nextIsLive = live;
   renderAgain = true;
   if (rendering) return;
   rendering = true;
@@ -61,17 +70,33 @@ async function updatePreview() {
     while (renderAgain && state.sourcePreview) {
       renderAgain = false;
       const source = state.sourcePreview;
-      const image = await renderPreview(source, currentSettings());
+      const isLive = nextIsLive;
+      const start = performance.now();
+      const image = await renderPreview(source, currentSettings(), isLive);
       if (source === state.sourcePreview) {
         afterCanvas.width = image.width;
         afterCanvas.height = image.height;
         afterCanvas.getContext("2d").drawImage(image, 0, 0);
+        if (isLive) showSpeed(performance.now() - start);
       }
       image.close?.();
+      // No point in drawing more often than the screen refreshes.
+      if (isLive) await new Promise(requestAnimationFrame);
     }
   } finally {
     rendering = false;
   }
+}
+
+// Open the app with ?speed at the end of the address to see live update times.
+const speedTimes = new URLSearchParams(location.search).has("speed") ? [] : null;
+function showSpeed(ms) {
+  if (!speedTimes) return;
+  speedTimes.push(ms);
+  if (speedTimes.length > 30) speedTimes.shift();
+  const average = speedTimes.reduce((sum, t) => sum + t, 0) / speedTimes.length;
+  holdHint.hidden = false;
+  holdHint.textContent = `${average.toFixed(0)} ms per update, slowest ${Math.max(...speedTimes).toFixed(0)}`;
 }
 
 function currentSettings() {
@@ -196,18 +221,11 @@ function applyEraByIndex(index) {
 }
 
 function wireEraSlider() {
-  // The thumb position and tick/label highlight update instantly on every
-  // "input" event (native browser behavior + cheap DOM text/class writes -
-  // free, no re-render) so dragging always feels responsive regardless of
-  // how long a render takes. The actual image re-render only happens once,
-  // on "change" (fires once, when the drag/tap ends) - see wireSliders for
-  // why this matters more than any resolution/canvas optimization does.
   eraSlider.addEventListener("input", () => {
     applyEraByIndex(Number(eraSlider.value));
+    updatePreview(true);
   });
-  eraSlider.addEventListener("change", () => {
-    updatePreview();
-  });
+  eraSlider.addEventListener("change", () => updatePreview());
 }
 
 function setSplit(fraction) {
@@ -282,24 +300,17 @@ function syncSliderOutputs() {
 }
 
 function wireSliders() {
-  // Deliberately asymmetric: "input" (fires continuously while dragging)
-  // only updates the live number readout - cheap text, never blocked by
-  // the render pipeline, so the thumb always tracks the touch exactly.
-  // The image itself only re-renders once, on "change" (fires once, when
-  // the drag/tap ends). Re-rendering on every "input" event was tried
-  // first and still felt sluggish on a real phone even after the
-  // willReadFrequently/resolution fixes - because *any* main-thread work
-  // competing with the drag gesture reads as lag, no matter how fast that
-  // work is. Don't reintroduce a render on "input".
+  // "input" fires continuously while dragging, "change" once on release. Live
+  // updates must stay in the worker: any rendering on this thread makes the
+  // slider itself stick.
   for (const id of SLIDER_IDS) {
     const input = document.getElementById(id);
     const output = document.getElementById(`${id}Val`);
     input.addEventListener("input", () => {
       output.textContent = input.value;
+      updatePreview(true);
     });
-    input.addEventListener("change", () => {
-      updatePreview();
-    });
+    input.addEventListener("change", () => updatePreview());
   }
 }
 
@@ -314,6 +325,29 @@ function wireUpload() {
     const file = e.dataTransfer.files[0];
     if (file) loadFile(file);
   });
+
+  pasteBtn.hidden = !canPaste;
+  pasteBtn.addEventListener("click", async () => {
+    uploadError.textContent = "";
+    try {
+      const photo = await pastePhoto();
+      if (photo) await loadFile(photo);
+      else uploadError.textContent = "No photo to paste. In your photos app, tap Share, then Copy Photo.";
+    } catch (err) {
+      console.warn("Paste did not go through.", err);
+      uploadError.textContent = "Nothing was pasted. Copy a photo first, then allow the paste when asked.";
+    }
+  });
+}
+
+async function openSharedPhoto() {
+  try {
+    const photo = await takeSharedPhoto();
+    if (photo) await loadFile(photo);
+  } catch (err) {
+    console.warn("Could not open the shared photo.", err);
+    uploadError.textContent = "Couldn't open the shared photo. Please choose it here instead.";
+  }
 }
 
 function wireActions() {
@@ -322,10 +356,13 @@ function wireActions() {
     saveBtn.disabled = true;
     saveNote.textContent = "Saving full-size photo…";
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const look = getProfile(state.profileId).name;
     const filename = `silverfade-${state.profileId}-${stamp}.jpg`;
     try {
       const blob = await renderExport(state.file, currentSettings());
-      saveNote.textContent = await deliverPhoto(blob, filename);
+      const message = await deliverPhoto(blob, filename);
+      saveNote.textContent = message;
+      if (message !== NOT_SAVED) countUsage("Saved", look);
     } catch (err) {
       console.error(err);
       saveNote.textContent = "Could not save photo - please try again.";
@@ -369,6 +406,8 @@ wireEraSlider();
 wireUpload();
 wirePhotoGestures();
 wireActions();
+openSharedPhoto();
+startUsageCounts();
 
 // Offline support. Off on localhost, so development always loads fresh files.
 // Browsers only offer it on https, so it is also absent on the Wi-Fi address.

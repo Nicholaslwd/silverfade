@@ -15,6 +15,7 @@
 // `destCanvas` is reserved for the drawImage/gradient effects only.
 
 import { createCanvas } from "./canvas.js";
+import { applyColorTable } from "./colorTable.js";
 import { applyColorPass } from "./pixelPass.js";
 import {
   applyChromaticAberration,
@@ -42,12 +43,14 @@ function getPixelContext(width, height) {
 }
 
 // Everything that reads neighbouring pixels, for a photo or a part of one.
-function renderPixels(source, width, height, settings, frame) {
+// `live` uses the fast color table, for updates while a slider is moving.
+function renderPixels(source, width, height, settings, frame, live = false) {
   const ctx = getPixelContext(width, height);
   ctx.drawImage(source, -frame.x, -frame.y);
 
   const imageData = ctx.getImageData(0, 0, width, height);
-  applyColorPass(imageData, {
+  const applyColors = live ? applyColorTable : applyColorPass;
+  applyColors(imageData, {
     profile: settings.profile,
     strength: settings.strength,
     ageAmount: settings.age,
@@ -68,9 +71,9 @@ function applyOverlays(ctx, width, height, settings, glowLayer) {
   applyAgeOverlay(ctx, width, height, settings.age);
 }
 
-export function render(source, dest, settings) {
+export function render(source, dest, settings, live = false) {
   const { width, height } = source;
-  const pixels = renderPixels(source, width, height, settings, { x: 0, y: 0, width, height });
+  const pixels = renderPixels(source, width, height, settings, { x: 0, y: 0, width, height }, live);
   dest.width = width;
   dest.height = height;
   const ctx = dest.getContext("2d");

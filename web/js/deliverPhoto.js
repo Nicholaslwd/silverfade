@@ -3,11 +3,9 @@
 // ("Save Image") or, on plain http where sharing is unavailable, the photo itself
 // to touch and hold. On Android a download already appears in the gallery app.
 
-const userAgent = navigator.userAgent;
-const isAndroid = /Android/i.test(userAgent);
-const isIOS =
-  /iPhone|iPad|iPod/.test(userAgent) ||
-  (userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1); // iPads say they are Macs
+import { isAndroid, isIOS } from "./platform.js";
+
+export const NOT_SAVED = "Not saved.";
 
 const dialog = document.getElementById("photoDialog");
 const image = document.getElementById("photoResult");
@@ -69,7 +67,7 @@ export async function deliverPhoto(blob, filename) {
   const canShare = !!navigator.canShare?.({ files: [file] });
   const result = canShare ? await share(file) : "blocked";
   if (result === "shared") return "Done.";
-  if (result === "cancelled") return "Not saved.";
+  if (result === "cancelled") return NOT_SAVED;
   showDialog(file, canShare);
   return "";
 }
