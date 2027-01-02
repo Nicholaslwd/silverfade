@@ -188,6 +188,31 @@ export const PROFILES = [
     mix: [0.62, 0.33, 0.05]
   },
   {
+    id: "vermilion-sky",
+    brand: "Pocket",
+    name: "Vermilion Sky",
+    tagline: "Deep painterly reds, pale pastel blues",
+    curve: [[0, 0], [24, 10], [96, 80], [160, 182], [224, 238], [255, 255]],
+    satBase: 1.15,
+    hues: [
+      [0, 1.35, 0],
+      [20, 0.75, 4],
+      [45, 0.85, 0],
+      [120, 1.0, 0],
+      [200, 0.78, -6],
+      [225, 0.55, -8],
+      [260, 0.65, 0],
+      [340, 1.1, 0]
+    ],
+    splitTone: {
+      shadowTint: [8, -2, -4],
+      shadowEdge: 0.45,
+      highlightTint: [-3, 1, 10],
+      highlightEdge: 0.55
+    },
+    monochrome: false
+  },
+  {
     id: "house-blend",
     brand: "Rangefinder",
     name: "House Blend",
