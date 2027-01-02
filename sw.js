@@ -5,7 +5,7 @@
 // scripts/publish.sh fills in VERSION. Without a new VERSION, users who already
 // have the app keep the old files.
 
-const VERSION = "20261227161309";
+const VERSION = "20270102102226";
 const PREFIX = "silverfade-";
 const CACHE = PREFIX + VERSION;
 
