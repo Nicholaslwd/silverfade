@@ -191,24 +191,22 @@ export const PROFILES = [
     id: "vermilion-sky",
     brand: "Pocket",
     name: "Vermilion Sky",
-    tagline: "Deep painterly reds, pale pastel blues",
-    curve: [[0, 0], [24, 10], [96, 80], [160, 182], [224, 238], [255, 255]],
-    satBase: 1.15,
+    tagline: "Hard tropical light, dense color, inky shadows",
+    curve: [[0, 0], [24, 5], [96, 72], [160, 180], [224, 236], [255, 250]],
+    satBase: 1.18,
     hues: [
-      [0, 1.35, 0],
-      [20, 0.75, 4],
-      [45, 0.85, 0],
-      [120, 1.0, 0],
-      [200, 0.78, -6],
-      [225, 0.55, -8],
-      [260, 0.65, 0],
-      [340, 1.1, 0]
+      [0, 1.3, 0],
+      [20, 0.95, 2],
+      [45, 1.05, 0],
+      [120, 1.1, 0],
+      [215, 1.15, -4],
+      [260, 1.1, 0]
     ],
     splitTone: {
-      shadowTint: [8, -2, -4],
-      shadowEdge: 0.45,
-      highlightTint: [-3, 1, 10],
-      highlightEdge: 0.55
+      shadowTint: [-3, -3, -1],
+      shadowEdge: 0.3,
+      highlightTint: [5, 1, -4],
+      highlightEdge: 0.6
     },
     monochrome: false
   },
